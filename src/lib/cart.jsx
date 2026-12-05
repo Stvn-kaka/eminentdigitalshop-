@@ -1,0 +1,14 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+const Ctx = createContext()
+export const useCart = () => useContext(Ctx)
+export function CartProvider({ children }) {
+  const [items, setItems] = useState(() => { try { return JSON.parse(localStorage.getItem('cart') || '[]') } catch { return [] } })
+  const [open, setOpen] = useState(false)
+  useEffect(() => { try { localStorage.setItem('cart', JSON.stringify(items)) } catch {} }, [items])
+  // digital products: one copy each, so no quantity
+  const add = (p) => { setItems((i) => (i.some((x) => x.id === p.id) ? i : [...i, { id: p.id, slug: p.slug, title: p.title, product_type: p.product_type, price_kobo: p.price_kobo, cover_image_url: p.cover_image_url }])); setOpen(true) }
+  const remove = (id) => setItems((i) => i.filter((x) => x.id !== id))
+  const clear = () => setItems([])
+  const total = items.reduce((s, x) => s + x.price_kobo, 0)
+  return <Ctx.Provider value={{ items, add, remove, clear, total, open, setOpen }}>{children}</Ctx.Provider>
+}
