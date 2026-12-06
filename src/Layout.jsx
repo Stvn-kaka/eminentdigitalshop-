@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ShoppingBag, Menu, X, Trash2 } from 'lucide-react'
 import { useCart } from './lib/cart'
-import { naira } from './lib/data'
+import { useMoney } from './lib/money'
 import { supabase } from './lib/supabase'
 import { Cover, primary, Socials } from './ui'
 import { useSite } from './lib/site'
@@ -37,7 +37,8 @@ function Header() {
 }
 
 function CartDrawer() {
-  const { items, remove, total, open, setOpen } = useCart()
+  const { items, remove, open, setOpen } = useCart()
+  const { fmt, fmtTotal } = useMoney()
   return (
     <AnimatePresence>
       {open && (
@@ -53,14 +54,14 @@ function CartDrawer() {
               {items.map((i) => (
                 <div key={i.id} className="flex items-center gap-4">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"><Cover p={i} /></div>
-                  <div className="flex-1"><p className="font-medium leading-tight">{i.title}</p><p className="text-sm opacity-70">{naira(i.price_kobo)}</p></div>
+                  <div className="flex-1"><p className="font-medium leading-tight">{i.title}</p><p className="text-sm opacity-70">{fmt(i)}</p></div>
                   <button onClick={() => remove(i.id)} aria-label="Remove" className="rounded-full p-2 text-accent hover:bg-red-50"><Trash2 size={18} /></button>
                 </div>
               ))}
             </div>
             {items.length > 0 && (
               <div className="space-y-3 border-t border-black/10 p-5">
-                <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{naira(total)}</span></div>
+                <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{fmtTotal(items)}</span></div>
                 <Link to="/checkout" onClick={() => setOpen(false)} className={`${primary} w-full`}>Checkout</Link>
               </div>
             )}

@@ -9,7 +9,7 @@ export default async (req) => {
   if (!pay) return ok()
   const r = await fetch(`https://api.flutterwave.com/v3/transactions/${d.id}/verify`, { headers: { Authorization: `Bearer ${process.env.FLW_SECRET_KEY}` } })
   const v = (await r.json().catch(() => ({})))?.data
-  const { data: o } = await sb.from('orders').select('total_kobo').eq('id', pay.order_id).single()
-  if (v?.status === 'successful' && v.tx_ref === d.tx_ref && v.currency === 'NGN' && v.amount >= o.total_kobo / 100) await fulfill(sb, pay.order_id, { channel: v.payment_type, raw: v })
+  const { data: o } = await sb.from('orders').select('total_kobo,currency').eq('id', pay.order_id).single()
+  if (v?.status === 'successful' && v.tx_ref === d.tx_ref && v.currency === (o.currency || 'NGN') && v.amount >= o.total_kobo / 100) await fulfill(sb, pay.order_id, { channel: v.payment_type, raw: v })
   return ok()
 }
