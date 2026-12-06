@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import { CartProvider } from './lib/cart'
+import { MoneyProvider } from './lib/money'
 import Layout from './Layout'
 import Admin from './admin'
 import { Home, Shop, Product, Checkout, NotFound } from './pages'
@@ -7,7 +8,7 @@ import { About, Faq, Contact, Legal } from './pages2'
 import { Success, DownloadPage } from './orderpages'
 export default function App() {
   return (
-    <CartProvider>
+    <MoneyProvider><CartProvider>
       <Routes>
         <Route path="admin/*" element={<Admin />} />
         <Route element={<Layout />}>
@@ -22,6 +23,6 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-    </CartProvider>
+    </CartProvider></MoneyProvider>
   )
 }

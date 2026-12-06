@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown } from 'lucide-react'
-import { useProducts, naira } from './lib/data'
+import { useProducts } from './lib/data'
+import { useMoney } from './lib/money'
 import { useRows, useSite } from './lib/site'
 import { useCart } from './lib/cart'
 import { Cover, Reveal, primary, ghost } from './ui'
@@ -13,6 +14,7 @@ const wrap = 'mx-auto max-w-6xl px-5'
 
 function Card({ p }) {
   const { add, items } = useCart()
+  const { fmt } = useMoney()
   const inCart = items.some((i) => i.id === p.id)
   return (
     <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-black/10 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
@@ -20,7 +22,7 @@ function Card({ p }) {
       <div className="flex flex-1 flex-col gap-3 p-5">
         <Link to={`/shop/${p.slug}`} className="font-serif text-xl leading-snug underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
         <div className="mt-auto flex items-center justify-between">
-          <div><span className="font-semibold">{naira(p.price_kobo)}</span>{p.compare_at_price_kobo > p.price_kobo && <span className="ml-2 text-sm line-through opacity-50">{naira(p.compare_at_price_kobo)}</span>}</div>
+          <div><span className="font-semibold">{fmt(p)}</span>{p.compare_at_price_kobo > p.price_kobo && <span className="ml-2 text-sm line-through opacity-50">{fmt(p, 'compare')}</span>}</div>
           <button onClick={() => add(p)} disabled={inCart} className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark active:scale-95 disabled:bg-green-100 disabled:text-brand">{inCart ? <><Check size={16} /> In cart</> : <><ShoppingBag size={16} /> Add to cart</>}</button>
         </div>
       </div>
@@ -71,7 +73,7 @@ export function Home() {
     <>
       <Hero />
       <section className={`${wrap} grid gap-4 pb-16 sm:grid-cols-3`}>
-        {[[Download, 'Instant download', 'Get your files the moment you pay.'], [ShieldCheck, 'Secure payment', 'Powered by Paystack. We never see your card.'], [Zap, 'Works anywhere', 'Phone, tablet or computer.']].map(([I, t, d]) => (
+        {[[Download, 'Instant download', 'Get your files the moment you pay.'], [ShieldCheck, 'Secure payment', 'Powered by Flutterwave. We never see your card.'], [Zap, 'Works anywhere', 'Phone, tablet or computer.']].map(([I, t, d]) => (
           <Reveal key={t}><div className="flex gap-4 rounded-2xl border border-black/10 bg-white p-5"><I className="shrink-0 text-brand" /><div><p className="font-semibold">{t}</p><p className="text-sm opacity-70">{d}</p></div></div></Reveal>
         ))}
       </section>
@@ -116,6 +118,7 @@ export function Product() {
   const { slug } = useParams()
   const products = useProducts()
   const { add, items } = useCart()
+  const { fmt } = useMoney()
   const nav = useNavigate()
   if (!products) return <div className={`${wrap} py-16`}><Skeleton /></div>
   const p = products.find((x) => x.slug === slug)
@@ -128,20 +131,22 @@ export function Product() {
         <span className="w-fit rounded-full bg-accent px-3 py-1 text-xs font-semibold uppercase text-white">{p.product_type}</span>
         <h1 className="text-4xl font-bold md:text-5xl">{p.title}</h1>
         {p.subtitle && <p className="text-xl text-brand">{p.subtitle}</p>}
-        <p className="text-3xl font-semibold">{naira(p.price_kobo)}{p.compare_at_price_kobo > p.price_kobo && <span className="ml-3 text-lg line-through opacity-50">{naira(p.compare_at_price_kobo)}</span>}</p>
+        <p className="text-3xl font-semibold">{fmt(p)}{p.compare_at_price_kobo > p.price_kobo && <span className="ml-3 text-lg line-through opacity-50">{fmt(p, 'compare')}</span>}</p>
         <p className="whitespace-pre-line opacity-75">{p.description}</p>
         <div className="flex flex-wrap gap-3">
           <button className={primary} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>Buy now</button>
           <button className={ghost} onClick={() => add(p)} disabled={inCart}>{inCart ? 'In your cart ✓' : 'Add to cart'}</button>
         </div>
-        <p className="flex items-center gap-2 text-sm opacity-70"><ShieldCheck size={16} /> Instant download · Secure payment with Paystack</p>
+        <p className="flex items-center gap-2 text-sm opacity-70"><ShieldCheck size={16} /> Instant download · Secure payment with Flutterwave</p>
       </div>
     </div>
   )
 }
 
 export function Checkout() {
-  const { items, total, remove } = useCart()
+  const { items, remove } = useCart()
+  const { fmt, fmtTotal, charge, note } = useMoney()
+  const total = charge(items).minor
   const [email, setEmail] = useState(''), [name, setName] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   async function pay(e) {
     e.preventDefault(); setBusy(true); setErr('')
@@ -160,12 +165,13 @@ export function Checkout() {
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email for your download link" className="w-full rounded-xl border border-black/15 bg-white px-4 py-3" />
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name (optional)" className="w-full rounded-xl border border-black/15 bg-white px-4 py-3" />
         {err && <p className="text-sm text-accent" role="alert">{err}</p>}
-        <button disabled={busy} className={`${primary} w-full disabled:opacity-60`}>{busy ? 'Please wait…' : total === 0 ? 'Get it free' : `Pay ${naira(total)}`}</button>
+        <button disabled={busy} className={`${primary} w-full disabled:opacity-60`}>{busy ? 'Please wait…' : total === 0 ? 'Get it free' : `Pay ${fmtTotal(items)}`}</button>
         <p className="flex items-center gap-2 text-sm opacity-70"><ShieldCheck size={16} /> Secure payment by Flutterwave. We never see your card.</p>
       </form>
       <div className="rounded-2xl border border-black/10 bg-white p-6"><h2 className="mb-4 text-xl font-semibold">Order summary</h2>
-        {items.map((i) => <div key={i.id} className="flex items-center justify-between border-b border-black/5 py-3"><span>{i.title}</span><span className="flex items-center gap-3">{naira(i.price_kobo)}<button type="button" onClick={() => remove(i.id)} className="text-sm text-accent">Remove</button></span></div>)}
-        <p className="mt-4 flex justify-between text-lg font-semibold"><span>Total</span><span>{naira(total)}</span></p>
+        {items.map((i) => <div key={i.id} className="flex items-center justify-between border-b border-black/5 py-3"><span>{i.title}</span><span className="flex items-center gap-3">{fmt(i)}<button type="button" onClick={() => remove(i.id)} className="text-sm text-accent">Remove</button></span></div>)}
+        <p className="mt-4 flex justify-between text-lg font-semibold"><span>Total</span><span>{fmtTotal(items)}</span></p>
+        {note(items) && <p className="mt-2 text-sm opacity-60">{note(items)}</p>}
       </div>
     </div>
   )

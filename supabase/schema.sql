@@ -43,3 +43,8 @@ create policy "public insert" on contact_messages for insert with check (true);
 insert into storage.buckets(id, name, public) values ('covers','covers',true), ('product-files','product-files',false) on conflict do nothing;
 create policy "covers read" on storage.objects for select using (bucket_id = 'covers');
 create policy "admin storage" on storage.objects for all using (has_role('admin') and bucket_id in ('covers','product-files')) with check (has_role('admin') and bucket_id in ('covers','product-files'));
+
+-- 2026-12-06: local-currency pricing. Nigeria pays price_kobo in NGN; other countries pay price_usd_cents in USD.
+alter table products add column if not exists price_usd_cents int, add column if not exists compare_at_price_usd_cents int;
+alter table orders add column if not exists currency text not null default 'NGN' check (currency in ('NGN','USD'));
+alter table payments add column if not exists currency text not null default 'NGN';

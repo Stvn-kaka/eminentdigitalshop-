@@ -39,11 +39,11 @@ function Overview({ go }) {
   const [d, setD] = useState(null)
   useEffect(() => {
     const c = (q) => q.select('*', { count: 'exact', head: true })
-    Promise.all([c(supabase.from('products')).eq('status', 'published'), c(supabase.from('products')).eq('status', 'draft'), c(supabase.from('orders')).eq('status', 'paid'), supabase.from('orders').select('total_kobo').eq('status', 'paid')])
-      .then(([a, b, o, r]) => setD({ pub: a.count || 0, draft: b.count || 0, paid: o.count || 0, rev: (r.data || []).reduce((s, x) => s + x.total_kobo, 0) }))
+    Promise.all([c(supabase.from('products')).eq('status', 'published'), c(supabase.from('products')).eq('status', 'draft'), c(supabase.from('orders')).eq('status', 'paid'), supabase.from('orders').select('total_kobo,currency').eq('status', 'paid')])
+      .then(([a, b, o, r]) => setD({ pub: a.count || 0, draft: b.count || 0, paid: o.count || 0, rev: (r.data || []).filter((x) => x.currency !== 'USD').reduce((s, x) => s + x.total_kobo, 0), usd: (r.data || []).filter((x) => x.currency === 'USD').reduce((s, x) => s + x.total_kobo, 0) }))
   }, [])
   if (!d) return <p>Loading…</p>
-  const stats = [['Live books', d.pub], ['Drafts', d.draft], ['Paid orders', d.paid], ['Revenue', naira(d.rev)]]
+  const stats = [['Live books', d.pub], ['Drafts', d.draft], ['Paid orders', d.paid], ['Revenue', naira(d.rev) + (d.usd ? ` + $${(d.usd / 100).toFixed(2)}` : '')]]
   return (
     <div><Head title="Overview" sub="How your shop is doing" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([l, v]) => <div key={l} className={card}><p className="text-sm opacity-60">{l}</p><p className="mt-1 text-2xl font-bold sm:text-3xl">{v}</p></div>)}</div>
@@ -62,6 +62,7 @@ const Pick = ({ icon: I, label, file, current, accept, onPick }) => (
 function ProductForm({ p, done }) {
   const [f, setF] = useState(p || { title: '', slug: '', subtitle: '', description: '', product_type: 'ebook', status: 'draft', is_featured: false, cover_image_url: '' })
   const [price, setPrice] = useState(p ? p.price_kobo / 100 : 0), [cmp, setCmp] = useState(p?.compare_at_price_kobo ? p.compare_at_price_kobo / 100 : '')
+  const [usd, setUsd] = useState(p?.price_usd_cents != null ? p.price_usd_cents / 100 : ''), [cmpUsd, setCmpUsd] = useState(p?.compare_at_price_usd_cents != null ? p.compare_at_price_usd_cents / 100 : '')
   const [cover, setCover] = useState(null), [pdf, setPdf] = useState(null), [curPdf, setCurPdf] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   useEffect(() => { p && supabase.from('product_files').select('file_name').eq('product_id', p.id).limit(1).then(({ data }) => setCurPdf(data?.[0]?.file_name || '')) }, [])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -69,8 +70,8 @@ function ProductForm({ p, done }) {
   async function save(e) {
     e.preventDefault(); setBusy(true); setErr('')
     try {
-      if (f.status === 'published' && !pdf && !curPdf) throw new Error('Upload the PDF before publishing.')
-      const row = { title: f.title, slug: f.slug || slugify(f.title), subtitle: f.subtitle || null, description: f.description || null, product_type: f.product_type, price_kobo: Math.round(Number(price) * 100), compare_at_price_kobo: cmp ? Math.round(Number(cmp) * 100) : null, status: f.status, is_featured: f.is_featured, cover_image_url: f.cover_image_url || null, updated_at: new Date().toISOString() }
+      if (f.status === 'published' && !pdf && !curPdf) throw new Error('Upload the book file before publishing.')
+      const row = { title: f.title, slug: f.slug || slugify(f.title), subtitle: f.subtitle || null, description: f.description || null, product_type: f.product_type, price_kobo: Math.round(Number(price) * 100), compare_at_price_kobo: cmp ? Math.round(Number(cmp) * 100) : null, price_usd_cents: usd === '' ? null : Math.round(Number(usd) * 100), compare_at_price_usd_cents: cmpUsd === '' ? null : Math.round(Number(cmpUsd) * 100), status: f.status, is_featured: f.is_featured, cover_image_url: f.cover_image_url || null, updated_at: new Date().toISOString() }
       if (cover) row.cover_image_url = supabase.storage.from('covers').getPublicUrl(await up('covers', cover)).data.publicUrl
       const { data, error } = await (p ? supabase.from('products').update(row).eq('id', p.id) : supabase.from('products').insert(row)).select().single()
       if (error) throw error
@@ -101,8 +102,13 @@ function ProductForm({ p, done }) {
               <Field label="Price (₦)" hint={`Customers see: ${naira(Math.round(Number(price) * 100))}`}><input className={inp} type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
               <Field label="Old price (₦)" hint="Optional, shown crossed out"><input className={inp} type="number" min="0" value={cmp} onChange={(e) => setCmp(e.target.value)} /></Field>
             </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="text-sm opacity-70 sm:pt-7">Buyers outside Nigeria pay the USD price, shown in their own currency.</div>
+              <Field label="Price (USD)" hint="Leave empty to charge everyone in ₦"><input className={inp} type="number" min="0" step="0.01" value={usd} onChange={(e) => setUsd(e.target.value)} /></Field>
+              <Field label="Old price (USD)" hint="Optional, shown crossed out"><input className={inp} type="number" min="0" step="0.01" value={cmpUsd} onChange={(e) => setCmpUsd(e.target.value)} /></Field>
+            </div>
             <Pick icon={ImageIcon} label="Cover image" accept="image/*" file={cover} current={f.cover_image_url && 'Current cover is set'} onPick={setCover} />
-            <Pick icon={FileText} label="Book PDF (what customers download)" accept="application/pdf" file={pdf} current={curPdf} onPick={setPdf} />
+            <Pick icon={FileText} label="Book file (PDF or ZIP, what customers download)" accept="application/pdf,application/zip,.zip" file={pdf} current={curPdf} onPick={setPdf} />
           </div>
         </div>
         <aside className="space-y-5">
@@ -142,7 +148,7 @@ function Products() {
         {shown?.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
             <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg"><Cover p={p} /></div>
-            <div className="min-w-0 flex-1 basis-40"><p className="font-semibold leading-snug">{p.title}</p><p className="text-sm opacity-60">{p.product_type} · {naira(p.price_kobo)}</p></div>
+            <div className="min-w-0 flex-1 basis-40"><p className="font-semibold leading-snug">{p.title}</p><p className="text-sm opacity-60">{p.product_type} · {naira(p.price_kobo)}{p.price_usd_cents != null && ` · $${p.price_usd_cents / 100}`}</p></div>
             <Badge s={p.status} />
             <div className="flex gap-2">
               <button className={outline} onClick={() => setEdit(p)}><Pencil size={16} /> Edit</button>
@@ -158,12 +164,12 @@ function Products() {
 
 function Orders() {
   const [list, setList] = useState(null)
-  useEffect(() => { supabase.from('orders').select('order_number,email,total_kobo,status,created_at').order('created_at', { ascending: false }).limit(100).then(({ data }) => setList(data || [])) }, [])
+  useEffect(() => { supabase.from('orders').select('order_number,email,total_kobo,currency,status,created_at').order('created_at', { ascending: false }).limit(100).then(({ data }) => setList(data || [])) }, [])
   return (
     <div><Head title="Orders" sub="Latest 100" />
       <div className="divide-y divide-black/10 rounded-2xl border border-black/10 bg-white">
         {!list && <p className="p-6">Loading…</p>}{list?.length === 0 && <Empty icon={Receipt} text="No orders yet." />}
-        {list?.map((o) => <div key={o.order_number} className="flex flex-wrap items-center justify-between gap-2 p-4"><div className="min-w-0"><p className="font-semibold">{o.order_number}</p><p className="truncate text-sm opacity-70">{o.email} · {new Date(o.created_at).toLocaleDateString()}</p></div><div className="flex items-center gap-3"><span className="font-semibold">{naira(o.total_kobo)}</span><Badge s={o.status} /></div></div>)}
+        {list?.map((o) => <div key={o.order_number} className="flex flex-wrap items-center justify-between gap-2 p-4"><div className="min-w-0"><p className="font-semibold">{o.order_number}</p><p className="truncate text-sm opacity-70">{o.email} · {new Date(o.created_at).toLocaleDateString()}</p></div><div className="flex items-center gap-3"><span className="font-semibold">{o.currency === 'USD' ? `$${(o.total_kobo / 100).toFixed(2)}` : naira(o.total_kobo)}</span><Badge s={o.status} /></div></div>)}
       </div>
     </div>
   )
