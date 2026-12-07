@@ -1,42 +1,51 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, XCircle, Loader2, Download } from 'lucide-react'
+import { CheckCircle2, XCircle, Loader2, Download, Mail } from 'lucide-react'
 import { useCart } from './lib/cart'
-import { primary } from './ui'
+import { primary, ghost } from './ui'
 const call = (fn, qs) => fetch(`/api/${fn}?${qs}`).then((r) => r.json())
-const box = 'mx-auto max-w-xl px-5 py-24 text-center'
+const box = 'mx-auto max-w-xl px-5 py-20 text-center'
 export function Success() {
   const [sp] = useSearchParams()
   const { clear } = useCart()
   const [d, setD] = useState(null)
   useEffect(() => {
-    if (sp.get('status') === 'cancelled') { setD({ status: 'failed' }); return }
+    if (sp.get('status') === 'cancelled') { setD({ status: 'cancelled' }); return }
     let n = 0, stop = false
     const go = async () => {
       const r = await call('verify', sp.toString()).catch(() => ({ status: 'error' }))
       if (stop) return
       if (r.status === 'paid') { clear(); setD(r) } else if (r.status === 'pending' && n++ < 10) setTimeout(go, 3000)
-      else setD({ status: 'failed' })
+      else setD({ status: r.status === 'pending' ? 'unconfirmed' : 'failed' })
     }
     go()
     return () => { stop = true }
   }, [])
-  if (!d) return <div className={box}><Loader2 className="mx-auto animate-spin text-brand" size={40} /><p className="mt-4 text-lg">Confirming your payment…</p></div>
-  if (d.status !== 'paid') return <div className={box}><XCircle className="mx-auto text-accent" size={48} /><h1 className="mt-4 text-3xl font-bold">Payment not completed</h1><p className="mt-2 opacity-70">Your payment didn’t go through. You haven’t been charged.</p><Link to="/checkout" className={`${primary} mt-6`}>Try again</Link></div>
+  if (!d) return <div className={box} role="status"><Loader2 className="mx-auto animate-spin text-brand" size={40} aria-hidden="true" /><p className="mt-4 text-lg">Confirming your payment…</p><p className="mt-1 text-sm opacity-70">This usually takes a few seconds. Please keep this page open.</p></div>
+  if (d.status !== 'paid') return (
+    <div className={box}>
+      <XCircle className="mx-auto text-accent" size={48} aria-hidden="true" />
+      <h1 className="mt-4 text-3xl font-bold">{d.status === 'cancelled' ? 'Payment cancelled' : d.status === 'unconfirmed' ? "We couldn't confirm your payment yet" : 'Payment not completed'}</h1>
+      <p className="mt-3 opacity-75">{d.status === 'unconfirmed' ? 'If money left your account, your download link will arrive by email shortly. If it does not arrive within 30 minutes, contact us with the email you used and we will sort it out.' : 'Nothing was bought, and your cart is still saved. If money left your account, contact us and we will sort it out.'}</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3"><Link to="/checkout" className={primary}>Try again</Link><Link to="/contact" className={ghost}>Contact us</Link></div>
+    </div>
+  )
   return (
     <div className={box}>
-      <CheckCircle2 className="mx-auto text-brand" size={56} />
-      <h1 className="mt-4 text-3xl font-bold">Thank you!</h1>
-      <p className="mt-2 opacity-70">Order {d.order_number}. We’ve also emailed your links.</p>
-      <div className="mt-8 space-y-3">{d.items.map((i) => <Link key={i.download_token} to={`/download/${i.download_token}`} className={`${primary} w-full`}><Download size={18} /> {i.title_snapshot}</Link>)}</div>
+      <CheckCircle2 className="mx-auto text-brand" size={56} aria-hidden="true" />
+      <h1 className="mt-4 text-3xl font-bold">Thank you! Your order is ready</h1>
+      <p className="mt-2 opacity-75">Order {d.order_number}. Tap below to download. Enjoy your reading!</p>
+      <div className="mt-8 space-y-3">{d.items.map((i) => <Link key={i.download_token} to={`/download/${i.download_token}`} className={`${primary} w-full`}><Download size={18} aria-hidden="true" /> Download {i.title_snapshot}</Link>)}</div>
+      <p className="mt-6 flex items-start justify-center gap-2 text-sm opacity-75"><Mail size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> We've also emailed your download links. Can't find the email? Check your spam or promotions folder.</p>
+      <Link to="/shop" className="mt-6 inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline">Keep browsing the shop</Link>
     </div>
   )
 }
 export function DownloadPage() {
   const { token } = useParams()
   const [d, setD] = useState(null)
-  useEffect(() => { call('download', `token=${token}`).then(setD).catch(() => setD({ error: 'Something went wrong. Please try again.' })) }, [token])
-  if (!d) return <div className={box}><Loader2 className="mx-auto animate-spin text-brand" size={40} /></div>
-  if (d.error) return <div className={box}><XCircle className="mx-auto text-accent" size={48} /><p className="mt-4 text-lg">{d.error}</p></div>
-  return <div className={box}><h1 className="text-3xl font-bold">{d.title}</h1><div className="mt-8 space-y-3">{d.files.map((f) => <a key={f.url} href={f.url} className={`${primary} w-full`}><Download size={18} /> {f.name}</a>)}</div><p className="mt-6 text-sm opacity-60">Links expire in 5 minutes. Reopen this page for a fresh one.</p></div>
+  useEffect(() => { call('download', `token=${token}`).then(setD).catch(() => setD({ error: 'Something went wrong. Please check your connection and try again.' })) }, [token])
+  if (!d) return <div className={box} role="status"><Loader2 className="mx-auto animate-spin text-brand" size={40} aria-hidden="true" /><p className="mt-4">Preparing your download…</p></div>
+  if (d.error) return <div className={box}><XCircle className="mx-auto text-accent" size={48} aria-hidden="true" /><h1 className="mt-4 text-2xl font-bold">We couldn't open this download</h1><p className="mt-2 opacity-75">{d.error}</p><Link to="/contact" className={`${primary} mt-6`}>Contact us for help</Link></div>
+  return <div className={box}><p className="text-sm font-semibold uppercase tracking-wide text-brand">Your download</p><h1 className="mt-2 text-3xl font-bold">{d.title}</h1><div className="mt-8 space-y-3">{d.files.map((f) => <a key={f.url} href={f.url} className={`${primary} w-full`}><Download size={18} aria-hidden="true" /> Download {f.name}</a>)}</div><p className="mt-6 text-sm opacity-70">For your security, each link works for 5 minutes. Just reopen this page any time for a fresh one.</p></div>
 }

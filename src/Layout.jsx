@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ShoppingBag, Menu, X, Trash2 } from 'lucide-react'
+import { ShoppingBag, Menu, X, Trash2, CheckCircle2, ShieldCheck } from 'lucide-react'
 import { useCart } from './lib/cart'
 import { useMoney } from './lib/money'
 import { supabase } from './lib/supabase'
@@ -50,7 +50,7 @@ function CartDrawer() {
               <button onClick={() => setOpen(false)} aria-label="Close cart" className="rounded-full p-2 hover:bg-black/5"><X /></button>
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto p-5">
-              {!items.length && <p className="py-10 text-center opacity-60">Your cart is empty.</p>}
+              {!items.length && <div className="py-10 text-center"><p className="opacity-70">Your cart is empty.</p><Link to="/shop" onClick={() => setOpen(false)} className={`${primary} mt-5`}>Browse the shop</Link></div>}
               {items.map((i) => (
                 <div key={i.id} className="flex items-center gap-4">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"><Cover p={i} /></div>
@@ -62,7 +62,9 @@ function CartDrawer() {
             {items.length > 0 && (
               <div className="space-y-3 border-t border-black/10 p-5">
                 <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{fmtTotal(items)}</span></div>
-                <Link to="/checkout" onClick={() => setOpen(false)} className={`${primary} w-full`}>Checkout</Link>
+                <Link to="/checkout" onClick={() => setOpen(false)} className={`${primary} w-full`}>Go to checkout</Link>
+                <button onClick={() => setOpen(false)} className="w-full py-2 text-sm font-medium text-brand underline-offset-4 hover:underline">Keep browsing</button>
+                <p className="flex items-center justify-center gap-2 text-xs opacity-70"><ShieldCheck size={14} aria-hidden="true" /> Secure payment by Flutterwave · Instant download</p>
               </div>
             )}
           </motion.aside>
@@ -73,21 +75,44 @@ function CartDrawer() {
 }
 
 export function Newsletter() {
-  const [e, setE] = useState(''), [s, setS] = useState('')
+  const [e, setE] = useState(''), [s, setS] = useState(''), [busy, setBusy] = useState(false)
   async function go(ev) {
-    ev.preventDefault()
+    ev.preventDefault(); setBusy(true)
     if (supabase) {
       const { error } = await supabase.from('newsletter_subscribers').insert({ email: e })
-      setS(error && error.code !== '23505' ? 'Something went wrong, try again.' : "You're subscribed ✓")
-    } else setS("You're subscribed ✓")
-    setE('')
+      setS(error && error.code !== '23505' ? 'Sorry, that did not go through. Please try again.' : "You're on the list. Thank you!")
+    } else setS("You're on the list. Thank you!")
+    setE(''); setBusy(false)
   }
   return (
-    <form onSubmit={go} className="mt-4 flex gap-2">
-      <input required type="email" value={e} onChange={(x) => setE(x.target.value)} placeholder="you@example.com" className="min-w-0 flex-1 rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-white placeholder:text-white/50" />
-      <button className="rounded-lg bg-accent px-5 font-semibold text-white active:scale-95">Subscribe</button>
-      {s && <span className="sr-only" role="status">{s}</span>}
-    </form>
+    <div className="mt-4">
+      <form onSubmit={go} className="flex gap-2">
+        <label className="min-w-0 flex-1"><span className="sr-only">Your email address</span><input required type="email" autoComplete="email" inputMode="email" value={e} onChange={(x) => setE(x.target.value)} placeholder="you@example.com" className="min-h-12 w-full rounded-lg border border-white/30 bg-white/10 px-4 py-3 text-white placeholder:text-white/60" /></label>
+        <button disabled={busy} className="min-h-12 rounded-lg bg-accent px-5 font-semibold text-white active:scale-95 disabled:opacity-70">Subscribe</button>
+      </form>
+      <p className="mt-2 min-h-5 text-sm text-white/85" role="status" aria-live="polite">{s && <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={16} aria-hidden="true" />{s}</span>}</p>
+    </div>
+  )
+}
+
+function Toast() {
+  const { toast, setToast, setOpen } = useCart()
+  const { pathname } = useLocation()
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t) }, [toast])
+  const show = toast && pathname !== '/checkout'
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" role="status" aria-live="polite">
+      <AnimatePresence>
+        {show && (
+          <motion.div key={toast.at} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-ink p-3 pl-4 text-white shadow-2xl">
+            <CheckCircle2 className="shrink-0 text-green-300" aria-hidden="true" />
+            <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">Added to cart.</span> <span className="opacity-80">Keep browsing or view your cart.</span></p>
+            <button onClick={() => { setToast(null); setOpen(true) }} className="min-h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-ink">View cart</button>
+            <button onClick={() => setToast(null)} aria-label="Dismiss" className="grid h-11 w-9 shrink-0 place-items-center opacity-70 hover:opacity-100"><X size={18} /></button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }
 
@@ -107,6 +132,6 @@ function Footer() {
 
 export default function Layout() {
   const { pathname } = useLocation()
-  useEffect(() => window.scrollTo(0, 0), [pathname])
-  return <><Header /><main><Outlet /></main><Footer /><CartDrawer /></>
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return <><Header /><main><Outlet /></main><Footer /><CartDrawer /><Toast /></>
 }

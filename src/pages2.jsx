@@ -32,17 +32,17 @@ export function Contact() {
     const { error } = supabase ? await supabase.from('contact_messages').insert(f) : {}
     setSt(error ? 'error' : 'sent'); if (!error) setF({ name: '', email: '', message: '' })
   }
-  const inp = 'w-full rounded-xl border border-black/15 bg-white px-4 py-3'
+  const inp = 'min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-base font-normal'
   return (
     <div className={wrap}><Title sub="Questions about a book or an order? Send a message.">Contact</Title>
       <div className="mt-6 flex flex-wrap gap-6 opacity-80">{s.contact_email && <a href={`mailto:${s.contact_email}`} className="flex items-center gap-2"><Mail size={18} />{s.contact_email}</a>}{s.contact_phone && <a href={`tel:${s.contact_phone}`} className="flex items-center gap-2"><Phone size={18} />{s.contact_phone}</a>}</div>
       {links.length > 0 && <div className="mt-4 rounded-2xl bg-brand-dark p-4"><Socials links={links} /></div>}
       {st === 'sent' ? <p className="mt-8 rounded-2xl bg-green-50 p-6 text-brand" role="status">Thank you! Your message was sent.</p> : (
         <form onSubmit={send} className="mt-8 space-y-3">
-          <input className={inp} placeholder="Your name" required value={f.name} onChange={set('name')} />
-          <input className={inp} type="email" placeholder="Your email" required value={f.email} onChange={set('email')} />
-          <textarea className={inp} rows={5} placeholder="Your message" required value={f.message} onChange={set('message')} />
-          {st === 'error' && <p className="text-sm text-accent">Could not send. Please try again.</p>}
+          <label className="block text-sm font-semibold">Your name<input className={`${inp} mt-1`} autoComplete="name" required value={f.name} onChange={set('name')} /></label>
+          <label className="block text-sm font-semibold">Your email<input className={`${inp} mt-1`} type="email" autoComplete="email" inputMode="email" required value={f.email} onChange={set('email')} /><span className="mt-1 block font-normal opacity-70">So we can reply to you.</span></label>
+          <label className="block text-sm font-semibold">Your message<textarea className={`${inp} mt-1`} rows={5} required value={f.message} onChange={set('message')} placeholder="Tell us how we can help (for example, your order number)." /></label>
+          {st === 'error' && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">Your message did not send. Please check your connection and try again.</p>}
           <button disabled={st === 'sending'} className={`${primary} disabled:opacity-60`}>{st === 'sending' ? 'Sending…' : 'Send message'}</button>
         </form>)}
     </div>
