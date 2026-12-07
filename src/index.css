@@ -18,3 +18,14 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 body { overflow-x: clip; }
 @keyframes drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 .hero-bg { background: linear-gradient(120deg, #063a06, #0b4d0b, #17703a, #063a06); background-size: 300% 300%; animation: drift 16s ease infinite; }
+/* Category cards: shimmer sweep and sliding arrow on hover / keyboard focus */
+.cat-shine { opacity: 0; transform: translateX(0) skewX(-12deg); }
+.cat-card:hover .cat-shine, .cat-card:focus-visible .cat-shine { opacity: 1; transform: translateX(420%) skewX(-12deg); transition: transform 1.1s ease, opacity .2s; }
+.cat-arrow { opacity: 0; transform: translateX(-10px); }
+.cat-card:hover .cat-arrow, .cat-card:focus-visible .cat-arrow { opacity: 1; transform: translateX(0); }
+@media (hover: none) { .cat-arrow { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cat-card, .cat-card .cat-bg { transform: none !important; }
+  .cat-shine { display: none; }
+  .cat-arrow { opacity: 1; transform: none; }
+}

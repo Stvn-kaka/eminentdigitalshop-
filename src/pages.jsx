@@ -8,6 +8,7 @@ import { useRows, useSite } from './lib/site'
 import { useCart } from './lib/cart'
 import { Newsletter } from './Layout'
 import { Cover, Reveal, primary, ghost } from './ui'
+import { CategoryCards } from './categories'
 
 const types = [['ebook', 'Books'], ['template', 'Templates'], ['guide', 'Guides'], ['course', 'Courses']]
 const Skeleton = () => <div className="h-80 animate-pulse rounded-2xl bg-black/5" />
@@ -90,9 +91,9 @@ function Section({ id, title, sub, to, children }) {
   )
 }
 
-function Grid({ list, sales }) {
+function Grid({ list, sales, empty }) {
   if (!list) return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((i) => <Skeleton key={i} />)}</div>
-  if (!list.length) return <p className="py-16 text-center opacity-60">No products match. Try another search or type.</p>
+  if (!list.length) return <div className="py-16 text-center"><p className="opacity-70">{empty || 'No products match. Try another search or type.'}</p><Link to="/shop" className={`${ghost} mt-5`}>See everything in the shop</Link></div>
   return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{list.map((p, i) => <Reveal key={p.id} delay={(i % 3) * 0.08}><Card p={p} badges={badgesFor(p, { hot: sales?.[p.id] > 0 })} /></Reveal>)}</div>
 }
 
@@ -153,10 +154,8 @@ export function Home() {
         <div className={`grid gap-6 ${featured.length > 1 ? 'lg:grid-cols-2' : ''}`}>{featured.map((p, i) => <Reveal key={p.id} delay={i * 0.06}><FeaturedCard p={p} /></Reveal>)}</div>
       </Section>}
 
-      <Section id="types" title="Shop by type">
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {(products ? types.filter(([t]) => all.some((p) => p.product_type === t)) : types).map(([t, l]) => <Link key={t} to={`/shop?type=${t}`} className="rounded-2xl bg-brand px-5 py-8 font-serif text-xl text-white transition hover:-translate-y-1 hover:bg-brand-dark">{l}</Link>)}
-        </div>
+      <Section id="types" title="Shop by type" sub="Find the right kind of help, fast.">
+        <CategoryCards products={products} />
       </Section>
 
       {hottest.length > 0 && <Section id="hottest" title="Best sellers" sub="What other readers are buying most." to="/shop?sort=best">
@@ -224,7 +223,7 @@ export function Shop() {
         </div>
         {list && <p className="text-sm opacity-70" role="status" aria-live="polite">{list.length} {list.length === 1 ? 'product' : 'products'}</p>}
       </div>
-      <Grid list={list} sales={sales} />
+      <Grid list={list} sales={sales} empty={type && products && !products.some((p) => p.product_type === type) ? `${(types.find(([t]) => t === type) || [, 'These'])[1]} are coming soon. Have a look at what's ready now.` : undefined} />
     </div>
   )
 }
