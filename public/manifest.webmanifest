@@ -2,6 +2,7 @@
   "name": "Eminent Digital Shop",
   "short_name": "My Library",
   "description": "Your books, ready to read on any device.",
+  "id": "/library",
   "start_url": "/library",
   "scope": "/",
   "display": "standalone",

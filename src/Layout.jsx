@@ -87,10 +87,13 @@ export function Newsletter() {
   const [e, setE] = useState(''), [s, setS] = useState(''), [busy, setBusy] = useState(false)
   async function go(ev) {
     ev.preventDefault(); setBusy(true)
-    if (supabase) {
-      const { error } = await supabase.from('newsletter_subscribers').insert({ email: e })
+    const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: e }) }).then((x) => x.json()).catch(() => null)
+    if (r?.ok) setS(r.already ? "You're already on the list. Thank you!" : "You're on the list. Check your inbox for a welcome note.")
+    else if (r?.error) setS(r.error)
+    else if (supabase) { // fallback if the API is unreachable
+      const { error } = await supabase.from('newsletter_subscribers').insert({ email: e.trim().toLowerCase() })
       setS(error && error.code !== '23505' ? 'Sorry, that did not go through. Please try again.' : "You're on the list. Thank you!")
-    } else setS("You're on the list. Thank you!")
+    }
     setE(''); setBusy(false)
   }
   return (

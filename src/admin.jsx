@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, Package, Receipt, SlidersHorizontal, Mail, LogOut, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Image as ImageIcon, ArrowLeft, Loader2, Lock, CheckCircle2 } from 'lucide-react'
+import { LayoutDashboard, Package, Receipt, SlidersHorizontal, Mail, LogOut, Users, Smartphone, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Image as ImageIcon, ArrowLeft, Loader2, Lock, CheckCircle2 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { naira } from './lib/data'
 import { refreshSite } from './lib/site'
@@ -35,21 +35,99 @@ function Login({ done }) {
   )
 }
 
+const money = (k, cur) => (cur === 'USD' ? `$${(k / 100).toFixed(2)}` : naira(k))
+const dayKey = (d) => new Date(d).toISOString().slice(0, 10)
 function Overview({ go }) {
   const [d, setD] = useState(null)
   useEffect(() => {
     const c = (q) => q.select('*', { count: 'exact', head: true })
-    Promise.all([c(supabase.from('products')).eq('status', 'published'), c(supabase.from('products')).eq('status', 'draft'), c(supabase.from('orders')).eq('status', 'paid'), supabase.from('orders').select('total_kobo,currency').eq('status', 'paid')])
-      .then(([a, b, o, r]) => setD({ pub: a.count || 0, draft: b.count || 0, paid: o.count || 0, rev: (r.data || []).filter((x) => x.currency !== 'USD').reduce((s, x) => s + x.total_kobo, 0), usd: (r.data || []).filter((x) => x.currency === 'USD').reduce((s, x) => s + x.total_kobo, 0) }))
+    const since = new Date(Date.now() - 30 * 864e5).toISOString()
+    Promise.all([
+      c(supabase.from('products')).eq('status', 'published'), c(supabase.from('products')).eq('status', 'draft'),
+      supabase.from('orders').select('order_number,email,total_kobo,currency,status,created_at,paid_at').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('order_items').select('title_snapshot,orders!inner(status)').eq('orders.status', 'paid').limit(2000),
+      c(supabase.from('newsletter_subscribers')), c(supabase.from('contact_messages')).gte('created_at', since),
+    ]).then(([a, b, o, it, sub, msg]) => {
+      const all = o.data || [], paid = all.filter((x) => x.status === 'paid'), ngn = paid.filter((x) => x.currency !== 'USD')
+      const sum = (l) => l.reduce((s, x) => s + x.total_kobo, 0)
+      const inDays = (n) => ngn.filter((x) => Date.now() - new Date(x.paid_at || x.created_at) < n * 864e5)
+      const days = [...Array(14)].map((_, i) => dayKey(Date.now() - (13 - i) * 864e5))
+      const perDay = Object.fromEntries(days.map((k) => [k, 0])); for (const x of ngn) { const k = dayKey(x.paid_at || x.created_at); if (k in perDay) perDay[k] += x.total_kobo }
+      const top = {}; for (const r of it.data || []) top[r.title_snapshot] = (top[r.title_snapshot] || 0) + 1
+      setD({
+        pub: a.count || 0, draft: b.count || 0, paid: paid.length, rev: sum(ngn), usd: sum(paid.filter((x) => x.currency === 'USD')),
+        week: sum(inDays(7)), month: sum(inDays(30)), avg: ngn.length ? Math.round(sum(ngn) / ngn.length / 100) * 100 : 0,
+        unfinished: all.filter((x) => x.status === 'pending' && Date.now() - new Date(x.created_at) < 30 * 864e5).length,
+        subs: sub.count || 0, msgs: msg.count || 0, days, perDay,
+        top: Object.entries(top).sort((x, y) => y[1] - x[1]).slice(0, 5), recent: paid.slice(0, 5),
+      })
+    })
   }, [])
   if (!d) return <p>Loading…</p>
-  const stats = [['Live books', d.pub], ['Drafts', d.draft], ['Paid orders', d.paid], ['Revenue', naira(d.rev) + (d.usd ? ` + $${(d.usd / 100).toFixed(2)}` : '')]]
+  const max = Math.max(1, ...Object.values(d.perDay))
+  const stats = [['Total revenue', naira(d.rev) + (d.usd ? ` + $${(d.usd / 100).toFixed(2)}` : '')], ['Last 7 days', naira(d.week)], ['Last 30 days', naira(d.month)], ['Paid orders', d.paid], ['Average order', naira(d.avg)], ['Unfinished checkouts (30 days)', d.unfinished], ['Newsletter subscribers', d.subs], ['Live products', `${d.pub}${d.draft ? ` (+${d.draft} drafts)` : ''}`]]
   return (
     <div><Head title="Overview" sub="How your shop is doing" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([l, v]) => <div key={l} className={card}><p className="text-sm opacity-60">{l}</p><p className="mt-1 text-2xl font-bold sm:text-3xl">{v}</p></div>)}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([l, v]) => <div key={l} className={card}><p className="text-sm opacity-70">{l}</p><p className="mt-1 text-xl font-bold sm:text-2xl">{v}</p></div>)}</div>
+      <div className={`${card} mt-5`}>
+        <p className="mb-3 font-semibold">Sales in the last 14 days (₦)</p>
+        <div className="flex h-40 items-end gap-1" role="img" aria-label={`Sales over the last 14 days. Total ${naira(d.days.reduce((s, k) => s + d.perDay[k], 0))}.`}>
+          {d.days.map((k) => <div key={k} className="flex h-full flex-1 flex-col justify-end" title={`${k}: ${naira(d.perDay[k])}`}><div className="rounded-t bg-brand" style={{ height: `${(d.perDay[k] / max) * 100}%`, minHeight: d.perDay[k] ? 4 : 1, opacity: d.perDay[k] ? 1 : 0.15 }} /></div>)}
+        </div>
+        <div className="mt-1 flex justify-between text-xs opacity-70"><span>{new Date(d.days[0]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><span>Today</span></div>
+      </div>
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className={card}><p className="mb-3 font-semibold">Best sellers</p>{d.top.length ? <ol className="space-y-2">{d.top.map(([t, n], i) => <li key={t} className="flex justify-between gap-3"><span className="min-w-0 truncate">{i + 1}. {t}</span><b className="shrink-0">{n} sold</b></li>)}</ol> : <p className="opacity-70">No sales yet. They will show here.</p>}</div>
+        <div className={card}><div className="mb-3 flex items-center justify-between"><p className="font-semibold">Latest sales</p><button className="text-sm font-semibold text-brand" onClick={() => go('orders')}>All orders</button></div>{d.recent.length ? <ul className="space-y-2">{d.recent.map((o) => <li key={o.order_number} className="flex justify-between gap-3"><span className="min-w-0 truncate text-sm">{o.email}<span className="block opacity-60">{new Date(o.paid_at || o.created_at).toLocaleString()}</span></span><b className="shrink-0">{money(o.total_kobo, o.currency)}</b></li>)}</ul> : <p className="opacity-70">No sales yet.</p>}</div>
+      </div>
+      {d.msgs > 0 && <div className={`${card} mt-5 flex flex-wrap items-center justify-between gap-3`}><p><b>{d.msgs} message{d.msgs === 1 ? '' : 's'}</b> from customers in the last 30 days.</p><button className={outline} onClick={() => go('messages')}><Mail size={16} /> Read messages</button></div>}
       {d.draft > 0 && <div className={`${card} mt-5 flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50`}><p><b>{d.draft} {d.draft === 1 ? 'product is' : 'products are'} still a draft</b> and hidden from the shop. Add the price, cover and PDF, then publish.</p><button className={solid} onClick={() => go('products')}><Package size={16} /> Open products</button></div>}
     </div>
   )
+}
+
+function Subscribers() {
+  const [list, setList] = useState(null), [f, setF] = useState({ subject: '', body: '' }), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
+  useEffect(() => { supabase.from('newsletter_subscribers').select('email,created_at').order('created_at', { ascending: false }).then(({ data }) => setList(data || [])) }, [])
+  const csv = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['email,subscribed\n' + (list || []).map((r) => `${r.email},${r.created_at}`).join('\n')], { type: 'text/csv' })); a.download = 'subscribers.csv'; a.click() }
+  async function send(test) {
+    if (!test && !confirm(`Send this email to all ${list.length} subscribers?`)) return
+    setBusy(true); setMsg('')
+    const { data: { session } } = await supabase.auth.getSession()
+    const r = await fetch('/api/broadcast', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ ...f, test: test ? session.user.email : undefined }) }).then((x) => x.json()).catch(() => ({ error: 'Network error. Try again.' }))
+    setMsg(r.error || (test ? `Test sent to ${session.user.email}.` : `Sent to ${r.sent} subscriber${r.sent === 1 ? '' : 's'}${r.failed ? `, ${r.failed} failed` : ''}.`))
+    setBusy(false)
+  }
+  return (
+    <div><Head title="Newsletter" sub={list ? `${list.length} subscriber${list.length === 1 ? '' : 's'}` : 'Loading…'}>{list?.length > 0 && <button className={outline} onClick={csv}><Upload size={16} className="rotate-180" /> Export CSV</button>}</Head>
+      <div className={`${card} space-y-4`}>
+        <p className="font-semibold">Send an update</p>
+        <Field label="Subject"><input className={inp} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} placeholder="New book: The Wealth Habit" /></Field>
+        <Field label="Message" hint="Plain text. Leave a blank line between paragraphs. Links are clickable. An unsubscribe link is added automatically."><textarea className={inp} rows={8} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+        <div className="flex flex-wrap gap-2"><button disabled={busy || !f.subject || !f.body} onClick={() => send(true)} className={outline}>Send me a test</button><button disabled={busy || !f.subject || !f.body || !list?.length} onClick={() => send(false)} className={solid}>{busy ? <Loader2 className="animate-spin" size={16} /> : <Mail size={16} />} Send to all subscribers</button></div>
+        {msg && <p className="rounded-xl bg-green-50 p-3 text-sm" role="status">{msg}</p>}
+      </div>
+      <div className="mt-5 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white">
+        {list?.length === 0 && <Empty icon={Mail} text="No subscribers yet. The sign-up box is on the home page and in the footer." />}
+        {list?.map((r) => <div key={r.email} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><span className="min-w-0 truncate font-medium">{r.email}</span><span className="opacity-70">{new Date(r.created_at).toLocaleDateString()}</span></div>)}
+      </div>
+    </div>
+  )
+}
+
+// Install the admin as its own app on the phone (opens straight to /admin).
+function useAdminApp() {
+  const [ev, setEv] = useState(null)
+  useEffect(() => {
+    const link = document.querySelector('link[rel="manifest"]'), prev = link?.getAttribute('href')
+    link?.setAttribute('href', '/admin.webmanifest')
+    const title = document.querySelector('meta[name="apple-mobile-web-app-title"]'), prevT = title?.getAttribute('content')
+    title?.setAttribute('content', 'Shop Admin')
+    const on = (e) => { e.preventDefault(); setEv(e) }
+    window.addEventListener('beforeinstallprompt', on)
+    return () => { window.removeEventListener('beforeinstallprompt', on); prev && link?.setAttribute('href', prev); prevT && title?.setAttribute('content', prevT) }
+  }, [])
+  return ev ? async () => { ev.prompt(); await ev.userChoice; setEv(null) } : null
 }
 
 const Pick = ({ icon: I, label, file, current, accept, onPick }) => (
@@ -240,9 +318,10 @@ function Messages() {
   return <div><Head title="Messages" sub="From the contact form" /><div className="divide-y divide-black/10 rounded-2xl border border-black/10 bg-white">{!m && <p className="p-6">Loading…</p>}{m?.length === 0 && <Empty icon={Mail} text="No messages yet." />}{m?.map((x) => <div key={x.id} className="p-4"><p className="font-semibold">{x.name} <span className="text-sm font-normal opacity-50">{new Date(x.created_at).toLocaleDateString()}</span></p><a className="text-sm text-brand underline" href={`mailto:${x.email}`}>{x.email}</a><p className="mt-2 whitespace-pre-line opacity-80">{x.message}</p></div>)}</div></div>
 }
 
-const nav = [['overview', LayoutDashboard, 'Overview'], ['products', Package, 'Products'], ['orders', Receipt, 'Orders'], ['content', SlidersHorizontal, 'Content'], ['messages', Mail, 'Messages']]
+const nav = [['overview', LayoutDashboard, 'Overview'], ['products', Package, 'Products'], ['orders', Receipt, 'Orders'], ['subscribers', Users, 'Newsletter'], ['content', SlidersHorizontal, 'Content'], ['messages', Mail, 'Messages']]
 export default function Admin() {
   const [st, setSt] = useState('loading'), [tab, setTab] = useState('overview')
+  const install = useAdminApp()
   const check = async () => {
     if (!supabase) return setSt('nosupa')
     const { data: { session } } = await supabase.auth.getSession()
@@ -256,22 +335,23 @@ export default function Admin() {
   if (st === 'nosupa') return <Center>Connect Supabase first (see .env.example).</Center>
   if (st === 'login') return <Login done={check} />
   if (st === 'denied') return <Center><p>This account is not an admin.</p><button className={`${outline} mt-4`} onClick={out}>Sign out</button></Center>
-  const views = { overview: <Overview go={setTab} />, products: <Products />, orders: <Orders />, content: <Content />, messages: <Messages /> }
+  const views = { overview: <Overview go={setTab} />, products: <Products />, orders: <Orders />, subscribers: <Subscribers />, content: <Content />, messages: <Messages /> }
   const item = (on) => `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition ${on ? 'bg-brand text-white' : 'hover:bg-black/5'}`
   return (
     <div className="min-h-screen md:grid md:grid-cols-[230px_1fr]">
       <aside className="hidden border-r border-black/10 bg-white p-4 md:flex md:flex-col md:gap-1">
         <p className="mb-4 px-2 font-serif text-lg font-semibold leading-tight">Eminent Digital Shop<span className="block font-sans text-xs font-normal opacity-60">Admin</span></p>
         {nav.map(([k, I, l]) => <button key={k} onClick={() => setTab(k)} className={item(tab === k)}><I size={18} /> {l}</button>)}
-        <a href="/" target="_blank" rel="noreferrer" className={`${item(false)} mt-auto`}><ExternalLink size={18} /> View shop</a>
+        {install && <button onClick={install} className={`${item(false)} mt-auto`}><Smartphone size={18} /> Install admin app</button>}
+        <a href="/" target="_blank" rel="noreferrer" className={`${item(false)} ${install ? '' : 'mt-auto'}`}><ExternalLink size={18} /> View shop</a>
         <button onClick={out} className={item(false)}><LogOut size={18} /> Sign out</button>
       </aside>
       <div>
-        <header className="flex items-center justify-between border-b border-black/10 bg-white px-4 py-3 md:hidden"><span className="font-serif font-semibold">Admin</span><button onClick={out} className="flex items-center gap-1 text-sm font-semibold"><LogOut size={16} /> Sign out</button></header>
+        <header className="flex items-center justify-between gap-2 border-b border-black/10 bg-white px-4 py-2 md:hidden"><span className="font-serif font-semibold">Admin</span><div className="flex items-center gap-1">{install && <button onClick={install} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-brand"><Smartphone size={16} /> Install</button>}<a href="/" className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold"><ExternalLink size={16} /> Shop</a><button onClick={out} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold"><LogOut size={16} /> Sign out</button></div></header>
         <main className="mx-auto max-w-4xl px-4 py-6 pb-28 sm:px-6 md:pb-10">{views[tab]}</main>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-black/10 bg-white md:hidden">
-        {nav.map(([k, I, l]) => <button key={k} onClick={() => setTab(k)} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${tab === k ? 'text-brand' : 'opacity-60'}`}><I size={22} />{l}</button>)}
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+        {nav.map(([k, I, l]) => <button key={k} onClick={() => setTab(k)} className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-semibold ${tab === k ? 'text-brand' : 'opacity-70'}`}><I size={20} />{l}</button>)}
       </nav>
     </div>
   )

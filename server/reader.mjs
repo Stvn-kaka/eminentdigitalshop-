@@ -16,9 +16,11 @@ export default async (req) => {
   const { data: owned } = await sb.from('order_items').select('id,orders!inner(status,email)').eq('product_id', p.id).eq('orders.status', 'paid').eq('orders.email', email).limit(1)
   if (!owned?.length) return json({ error: "We couldn't find a purchase of this book for your email." }, 403)
   const { data: files } = await sb.from('product_files').select('file_path,file_name').eq('product_id', p.id).order('sort_order')
-  const f = (files || []).find((x) => /\.pdf$/i.test(x.file_path || x.file_name || '')) || files?.[0]
-  if (!f) return json({ error: 'This book is not ready to read yet. Please contact us.' }, 404)
-  const { data: s } = await sb.storage.from('product-files').createSignedUrl(f.file_path, 600)
+  // Only PDFs can be read online (bundles have several).
+  const pdfs = (files || []).filter((x) => /\.pdf$/i.test(x.file_path || '') || /\.pdf$/i.test(x.file_name || ''))
+  if (!pdfs.length) return json({ error: 'This book is not ready to read yet. Please contact us.' }, 404)
+  const i = Math.min(Math.max(0, Number(new URL(req.url).searchParams.get('file')) || 0), pdfs.length - 1)
+  const { data: s } = await sb.storage.from('product-files').createSignedUrl(pdfs[i].file_path, 600)
   if (!s?.signedUrl) return json({ error: 'Could not open the book. Please try again.' }, 500)
-  return json({ title: p.title, url: s.signedUrl, product_id: p.id })
+  return json({ title: p.title, url: s.signedUrl, product_id: p.id, file: i, files: pdfs.map((f) => (f.file_name || '').replace(/\.pdf$/i, '')) })
 }

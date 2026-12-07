@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Mail, Phone } from 'lucide-react'
 import { useSite, useRows } from './lib/site'
 import { supabase } from './lib/supabase'
@@ -56,4 +57,11 @@ const defaults = {
 export const Legal = ({ kind }) => {
   const { s } = useSite()
   return <div className={wrap}><Title>{kind === 'privacy' ? 'Privacy Policy' : 'Terms & Conditions'}</Title><p className="mt-8 whitespace-pre-line leading-relaxed opacity-85">{s[kind] || defaults[kind]}</p></div>
+}
+
+export function Unsubscribe() {
+  const [sp] = useSearchParams()
+  const [st, setSt] = useState('working')
+  useEffect(() => { fetch(`/api/unsubscribe?${sp.toString()}`).then((r) => r.json()).then((j) => setSt(j.ok ? 'done' : 'bad')).catch(() => setSt('bad')) }, [])
+  return <div className={wrap}><Title>{st === 'done' ? "You're unsubscribed" : st === 'bad' ? 'That link did not work' : 'Unsubscribing…'}</Title><p className="mt-4 opacity-80" role="status">{st === 'done' ? 'You will not get any more newsletter emails from us. Your purchases and library are not affected.' : st === 'bad' ? 'The link may be incomplete. Contact us and we will remove you straight away.' : 'One moment.'}</p><Link to="/" className={`${primary} mt-6`}>Back to the shop</Link></div>
 }

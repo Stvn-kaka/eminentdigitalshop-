@@ -1,8 +1,9 @@
 -- Digital Reader, step 1. Run once in Supabase > SQL Editor (safe to run again).
 -- Additive only: one new column, one new table, two functions. Nothing is dropped or renamed.
 
--- 1) How each product is delivered. Existing products stay 'download', so nothing changes for them.
-alter table public.products add column if not exists delivery text not null default 'download';
+-- 1) How each product is delivered. Books are read online by default (no file to copy and resell);
+-- the admin can switch a product to 'download' (e.g. templates) or 'both'.
+alter table public.products add column if not exists delivery text not null default 'reader';
 do $$ begin
   alter table public.products add constraint products_delivery_check check (delivery in ('download', 'reader', 'both'));
 exception when duplicate_object then null; end $$;

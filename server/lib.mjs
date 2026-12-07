@@ -35,3 +35,18 @@ export async function fulfill(sb, orderId, meta = {}) {
   }).join('')
   await sendEmail(o.email, `Your order ${o.order_number} is ready`, `<h2>Thank you for your order!</h2>${list}<p>Keep this email: the links work any time.</p>`).catch(() => {})
 }
+
+// Signed unsubscribe links without storing tokens: HMAC of the email with a server-only secret.
+import { createHmac } from 'node:crypto'
+export const unsubToken = (email) => createHmac('sha256', process.env.UNSUB_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'dev').update(String(email).toLowerCase()).digest('hex').slice(0, 32)
+export const unsubUrl = (email) => `${siteUrl()}/unsubscribe?e=${encodeURIComponent(String(email).toLowerCase())}&t=${unsubToken(email)}`
+export const emailShell = (body, email) => `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#10200f;line-height:1.6">${body}${email ? `<p style="margin-top:32px;font-size:12px;color:#666">You get this because you subscribed at ${siteUrl()}. <a href="${unsubUrl(email)}">Unsubscribe</a></p>` : ''}</div>`
+// Is this request from a signed-in admin? Returns the user or null.
+export async function adminFrom(req, sb) {
+  const a = req.headers.get('authorization') || ''
+  if (!a.startsWith('Bearer ')) return null
+  const { data } = await sb.auth.getUser(a.slice(7))
+  if (!data?.user) return null
+  const { data: r } = await sb.from('user_roles').select('role').eq('user_id', data.user.id).eq('role', 'admin').maybeSingle()
+  return r ? data.user : null
+}

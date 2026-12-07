@@ -6,7 +6,7 @@ import { MoneyProvider } from './lib/money'
 import Layout from './Layout'
 import Admin from './admin'
 import { Home, Shop, Product, Checkout, NotFound } from './pages'
-import { About, Faq, Contact, Legal } from './pages2'
+import { About, Faq, Contact, Legal, Unsubscribe } from './pages2'
 import { Success, DownloadPage } from './orderpages'
 import { Library } from './library'
 const Reader = lazy(() => import('./reader'))
@@ -25,6 +25,7 @@ export default function App() {
           <Route path="order/success" element={<Success />} />
           <Route path="download/:token" element={<DownloadPage />} />
           <Route path="library" element={<Library />} />
+          <Route path="unsubscribe" element={<Unsubscribe />} />
           <Route path="about" element={<About />} /><Route path="faq" element={<Faq />} /><Route path="contact" element={<Contact />} />
           <Route path="privacy" element={<Legal kind="privacy" />} /><Route path="terms" element={<Legal kind="terms" />} />
           <Route path="*" element={<NotFound />} />
