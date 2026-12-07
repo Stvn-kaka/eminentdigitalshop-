@@ -8,7 +8,7 @@ import { supabase } from './lib/supabase'
 import { Cover, primary, Socials } from './ui'
 import { useSite } from './lib/site'
 
-const links0 = [['/', 'Home'], ['/shop', 'Shop'], ['/about', 'About'], ['/faq', 'FAQ'], ['/contact', 'Contact']]
+const links0 = [['/', 'Home'], ['/shop', 'Shop'], ['/library', 'My Library'], ['/about', 'About'], ['/faq', 'FAQ'], ['/contact', 'Contact']]
 
 function Header() {
   const { items, setOpen } = useCart()

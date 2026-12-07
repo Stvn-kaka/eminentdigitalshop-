@@ -10,14 +10,28 @@ export async function sendEmail(to, subject, html) {
     body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Eminent Digital Shop <onboarding@resend.dev>', to, subject, html }),
   })
 }
+// How each product is delivered: 'download', 'reader' (read online only) or 'both'.
+// Falls back to 'download' if the delivery column has not been added yet, so nothing breaks.
+export async function deliveryOf(sb, ids) {
+  const { data, error } = await sb.from('products').select('id,delivery').in('id', ids)
+  const m = Object.fromEntries(ids.map((id) => [id, 'download']))
+  if (!error) for (const r of data || []) m[r.id] = r.delivery || 'download'
+  return m
+}
 // Idempotent: only the first call for an order marks it paid and sends the email.
 export async function fulfill(sb, orderId, meta = {}) {
   const now = new Date().toISOString()
   const { data: o } = await sb.from('orders').update({ status: 'paid', paid_at: now }).eq('id', orderId).eq('status', 'pending').select().maybeSingle()
   await sb.from('payments').update({ status: 'success', paid_at: now, channel: meta.channel || null, raw: meta.raw || null }).eq('order_id', orderId)
   if (!o) return
-  const { data: items } = await sb.from('order_items').select('title_snapshot,download_token').eq('order_id', orderId)
+  const { data: items } = await sb.from('order_items').select('product_id,title_snapshot,download_token').eq('order_id', orderId)
   const site = siteUrl()
-  const list = items.map((i) => `<p><b>${i.title_snapshot}</b><br><a href="${site}/download/${i.download_token}">Download</a></p>`).join('')
+  const dm = await deliveryOf(sb, items.map((i) => i.product_id))
+  const list = items.map((i) => {
+    const d = dm[i.product_id], links = []
+    if (d !== 'download') links.push(`<a href="${site}/library">Read in your library</a> (sign in with this email)`)
+    if (d !== 'reader') links.push(`<a href="${site}/download/${i.download_token}">Download</a>`)
+    return `<p><b>${i.title_snapshot}</b><br>${links.join(' &middot; ')}</p>`
+  }).join('')
   await sendEmail(o.email, `Your order ${o.order_number} is ready`, `<h2>Thank you for your order!</h2>${list}<p>Keep this email: the links work any time.</p>`).catch(() => {})
 }

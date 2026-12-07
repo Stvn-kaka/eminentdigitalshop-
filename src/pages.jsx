@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown, MousePointerClick, CreditCard, X } from 'lucide-react'
+import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown, MousePointerClick, CreditCard, X, BookOpen } from 'lucide-react'
 import { useProducts, useSales, isNew, savePct, byBest, sorters } from './lib/data'
 import { useMoney } from './lib/money'
 import { useRows, useSite } from './lib/site'
@@ -229,7 +229,11 @@ export function Shop() {
 }
 
 const typeName = { ebook: 'Book', template: 'Template', guide: 'Guide', course: 'Course' }
-const perks = [[Download, 'Instant download after payment'], [Zap, 'Read on phone, tablet or computer'], [Check, 'Pay once, keep forever']]
+const perksFor = (d) => d === 'reader'
+  ? [[BookOpen, 'Read instantly in your online library'], [Zap, 'On phone, tablet or computer, picks up where you stopped'], [Check, 'Pay once, keep forever']]
+  : d === 'both'
+    ? [[BookOpen, 'Read online in your library, or download the PDF'], [Zap, 'On phone, tablet or computer'], [Check, 'Pay once, keep forever']]
+    : [[Download, 'Instant download after payment'], [Zap, 'Read on phone, tablet or computer'], [Check, 'Pay once, keep forever']]
 
 export function Product() {
   const { slug } = useParams()
@@ -258,12 +262,12 @@ export function Product() {
               {p.compare_at_price_kobo > p.price_kobo && <span className="text-lg line-through opacity-70"><span className="sr-only">Was </span>{fmt(p, 'compare')}</span>}
               {pct > 0 && <span className="rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-white">You save {pct}%</span>}
             </p>
-            <ul className="mt-4 space-y-2">{perks.map(([I, t]) => <li key={t} className="flex items-center gap-2"><I size={16} className="shrink-0 text-brand" aria-hidden="true" /> {t}</li>)}</ul>
+            <ul className="mt-4 space-y-2">{perksFor(p.delivery).map(([I, t]) => <li key={t} className="flex items-center gap-2"><I size={16} className="shrink-0 text-brand" aria-hidden="true" /> {t}</li>)}</ul>
             <div className="mt-5 flex flex-wrap gap-3">
               <button className={`${primary} flex-1 whitespace-nowrap`} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>{free ? 'Get it free' : `Buy now · ${fmt(p)}`}</button>
               <button className={ghost} onClick={() => add(p)} disabled={inCart}>{inCart ? <><Check size={16} /> In your cart</> : 'Add to cart'}</button>
             </div>
-            <p className="mt-4 flex items-start gap-2 opacity-80"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Secure payment with Flutterwave (card, bank transfer or USSD). Your download opens right after you pay, and we email you the link.</p>
+            <p className="mt-4 flex items-start gap-2 opacity-80"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Secure payment with Flutterwave (card, bank transfer or USSD). {p.delivery === 'reader' ? 'Right after you pay, the book is waiting in your library.' : 'Your download opens right after you pay, and we email you the link.'}</p>
           </div>
           {p.description && <div className="pb-24 md:pb-0"><h2 className="mb-2 text-2xl font-bold">About this {(typeName[p.product_type] || 'product').toLowerCase()}</h2><p className="max-w-prose whitespace-pre-line leading-relaxed opacity-85">{p.description}</p></div>}
         </div>

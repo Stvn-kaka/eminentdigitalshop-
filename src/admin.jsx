@@ -63,6 +63,8 @@ function ProductForm({ p, done }) {
   const [f, setF] = useState(p || { title: '', slug: '', subtitle: '', description: '', product_type: 'ebook', status: 'draft', is_featured: false, cover_image_url: '' })
   const [price, setPrice] = useState(p ? p.price_kobo / 100 : 0), [cmp, setCmp] = useState(p?.compare_at_price_kobo ? p.compare_at_price_kobo / 100 : '')
   const [usd, setUsd] = useState(p?.price_usd_cents != null ? p.price_usd_cents / 100 : ''), [cmpUsd, setCmpUsd] = useState(p?.compare_at_price_usd_cents != null ? p.compare_at_price_usd_cents / 100 : '')
+  const [hasDelivery, setHasDelivery] = useState(p ? 'delivery' in p : false)
+  useEffect(() => { if (!p) supabase.from('products').select('delivery').limit(1).then(({ error }) => setHasDelivery(!error)) }, [])
   const [cover, setCover] = useState(null), [pdf, setPdf] = useState(null), [curPdf, setCurPdf] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   useEffect(() => { p && supabase.from('product_files').select('file_name').eq('product_id', p.id).limit(1).then(({ data }) => setCurPdf(data?.[0]?.file_name || '')) }, [])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -71,7 +73,7 @@ function ProductForm({ p, done }) {
     e.preventDefault(); setBusy(true); setErr('')
     try {
       if (f.status === 'published' && !pdf && !curPdf) throw new Error('Upload the book file before publishing.')
-      const row = { title: f.title, slug: f.slug || slugify(f.title), subtitle: f.subtitle || null, description: f.description || null, product_type: f.product_type, price_kobo: Math.round(Number(price) * 100), compare_at_price_kobo: cmp ? Math.round(Number(cmp) * 100) : null, price_usd_cents: usd === '' ? null : Math.round(Number(usd) * 100), compare_at_price_usd_cents: cmpUsd === '' ? null : Math.round(Number(cmpUsd) * 100), status: f.status, is_featured: f.is_featured, cover_image_url: f.cover_image_url || null, updated_at: new Date().toISOString() }
+      const row = { title: f.title, slug: f.slug || slugify(f.title), subtitle: f.subtitle || null, description: f.description || null, product_type: f.product_type, price_kobo: Math.round(Number(price) * 100), compare_at_price_kobo: cmp ? Math.round(Number(cmp) * 100) : null, price_usd_cents: usd === '' ? null : Math.round(Number(usd) * 100), compare_at_price_usd_cents: cmpUsd === '' ? null : Math.round(Number(cmpUsd) * 100), status: f.status, is_featured: f.is_featured, cover_image_url: f.cover_image_url || null, updated_at: new Date().toISOString(), ...(hasDelivery ? { delivery: f.delivery || 'download' } : {}) }
       if (cover) row.cover_image_url = supabase.storage.from('covers').getPublicUrl(await up('covers', cover)).data.publicUrl
       const { data, error } = await (p ? supabase.from('products').update(row).eq('id', p.id) : supabase.from('products').insert(row)).select().single()
       if (error) throw error
@@ -117,6 +119,7 @@ function ProductForm({ p, done }) {
           <div className={`${card} space-y-4`}>
             <Field label="Status" hint="Draft is hidden. Published is live in the shop."><select className={inp} value={f.status} onChange={set('status')}><option>draft</option><option>published</option><option>archived</option></select></Field>
             <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-5 w-5" checked={f.is_featured} onChange={set('is_featured')} /> Featured product</label>
+            {hasDelivery && <Field label="How buyers get it" hint="Read online keeps the file private: buyers read it in their library."><select className={inp} value={f.delivery || 'download'} onChange={set('delivery')}><option value="download">Download only</option><option value="reader">Read online only</option><option value="both">Read online + download</option></select></Field>}
           </div>
         </aside>
       </div>
