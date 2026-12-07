@@ -1,39 +1,99 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown } from 'lucide-react'
-import { useProducts } from './lib/data'
+import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown, MousePointerClick, CreditCard, X } from 'lucide-react'
+import { useProducts, useSales, isNew, savePct, byBest, sorters } from './lib/data'
 import { useMoney } from './lib/money'
 import { useRows, useSite } from './lib/site'
 import { useCart } from './lib/cart'
+import { Newsletter } from './Layout'
 import { Cover, Reveal, primary, ghost } from './ui'
 
 const types = [['ebook', 'Books'], ['template', 'Templates'], ['guide', 'Guides'], ['course', 'Courses']]
 const Skeleton = () => <div className="h-80 animate-pulse rounded-2xl bg-black/5" />
 const wrap = 'mx-auto max-w-6xl px-5'
 
-function Card({ p }) {
+// Small text badges (never colour alone). `hot` is only passed for products with real paid sales.
+const badgeStyle = { New: 'bg-white text-brand', Hot: 'bg-accent text-white', Featured: 'bg-brand text-white', Free: 'bg-amber-300 text-ink', Save: 'bg-ink text-white' }
+export function badgesFor(p, { hot = false, featured = true } = {}) {
+  const b = []
+  if (p.price_kobo === 0) b.push(['Free', 'Free'])
+  if (hot) b.push(['Hot', '🔥 Hot'])
+  if (isNew(p)) b.push(['New', 'New'])
+  if (featured && p.is_featured) b.push(['Featured', '★ Featured'])
+  const pct = savePct(p)
+  if (pct > 0) b.push(['Save', `Save ${pct}%`])
+  return b.slice(0, 3)
+}
+const Badges = ({ list }) => list.length > 0 && (
+  <ul className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5" aria-label="Product labels">
+    {list.map(([k, t]) => <li key={k} className={`rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${badgeStyle[k]}`}>{t}</li>)}
+  </ul>
+)
+
+function AddButton({ p, size = 'sm' }) {
   const { add, items } = useCart()
-  const { fmt } = useMoney()
   const inCart = items.some((i) => i.id === p.id)
+  const pad = size === 'lg' ? 'px-6 py-3' : 'px-4 py-2.5 text-sm'
+  return <button onClick={() => add(p)} disabled={inCart} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-brand font-semibold text-white shadow-sm transition hover:bg-brand-dark active:scale-95 disabled:bg-green-100 disabled:text-brand ${pad}`}>{inCart ? <><Check size={16} /> In cart</> : <><ShoppingBag size={16} /> Add to cart</>}</button>
+}
+const Price = ({ p, big }) => {
+  const { fmt } = useMoney()
+  return <div><span className={`font-semibold ${big ? 'text-2xl' : ''}`}>{fmt(p)}</span>{p.compare_at_price_kobo > p.price_kobo && <span className="ml-2 text-sm line-through opacity-60"><span className="sr-only">Was </span>{fmt(p, 'compare')}</span>}</div>
+}
+
+function Card({ p, badges = badgesFor(p) }) {
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-black/10 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-      <Link to={`/shop/${p.slug}`} className="block aspect-[4/3] overflow-hidden"><div className="h-full w-full transition duration-500 group-hover:scale-105"><Cover p={p} /></div></Link>
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-black/10 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+      <Badges list={badges} />
+      <Link to={`/shop/${p.slug}`} className="block aspect-[4/3] overflow-hidden" tabIndex={-1} aria-hidden="true"><div className="h-full w-full transition duration-500 group-hover:scale-105"><Cover p={p} /></div></Link>
       <div className="flex flex-1 flex-col gap-3 p-5">
         <Link to={`/shop/${p.slug}`} className="font-serif text-xl leading-snug underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
-        <div className="mt-auto flex items-center justify-between">
-          <div><span className="font-semibold">{fmt(p)}</span>{p.compare_at_price_kobo > p.price_kobo && <span className="ml-2 text-sm line-through opacity-50">{fmt(p, 'compare')}</span>}</div>
-          <button onClick={() => add(p)} disabled={inCart} className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark active:scale-95 disabled:bg-green-100 disabled:text-brand">{inCart ? <><Check size={16} /> In cart</> : <><ShoppingBag size={16} /> Add to cart</>}</button>
-        </div>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2"><Price p={p} /><AddButton p={p} /></div>
       </div>
     </div>
   )
 }
 
-function Grid({ list }) {
+function FeaturedCard({ p }) {
+  return (
+    <div className="group relative grid h-full overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:grid-cols-2">
+      <Badges list={badgesFor(p, { featured: false })} />
+      <Link to={`/shop/${p.slug}`} tabIndex={-1} aria-hidden="true" className="block aspect-[4/3] overflow-hidden bg-black/5 sm:aspect-auto sm:min-h-72"><div className="h-full w-full transition duration-500 group-hover:scale-105"><Cover p={p} /></div></Link>
+      <div className="flex flex-col gap-3 p-6">
+        <p className="text-xs font-bold uppercase tracking-widest text-accent">★ Featured</p>
+        <Link to={`/shop/${p.slug}`} className="font-serif text-2xl font-bold leading-tight underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
+        {p.subtitle && <p className="opacity-75">{p.subtitle}</p>}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2"><Price p={p} big /><AddButton p={p} /></div>
+      </div>
+    </div>
+  )
+}
+
+// Swipeable row on phones (snap, with the next card peeking in), a grid from tablet up.
+function Row({ list, render }) {
+  return (
+    <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0">
+      {list.map((p, i) => <div key={p.id} className="w-[78%] shrink-0 snap-start sm:w-[46%] md:w-auto"><Reveal delay={(i % 3) * 0.06}>{render(p)}</Reveal></div>)}
+    </div>
+  )
+}
+function Section({ id, title, sub, to, children }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className={`${wrap} scroll-mt-20 pb-16`}>
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <div><h2 id={`${id}-h`} className="text-3xl font-bold">{title}</h2>{sub && <p className="mt-1 opacity-70">{sub}</p>}</div>
+        {to && <Link to={to} className="inline-flex min-h-11 shrink-0 items-center gap-1 font-semibold text-brand underline-offset-4 hover:underline">View all <ArrowRight size={16} /></Link>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Grid({ list, sales }) {
   if (!list) return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((i) => <Skeleton key={i} />)}</div>
-  if (!list.length) return <p className="py-16 text-center opacity-60">No products found.</p>
-  return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{list.map((p, i) => <Reveal key={p.id} delay={(i % 3) * 0.08}><Card p={p} /></Reveal>)}</div>
+  if (!list.length) return <p className="py-16 text-center opacity-60">No products match. Try another search or type.</p>
+  return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{list.map((p, i) => <Reveal key={p.id} delay={(i % 3) * 0.08}><Card p={p} badges={badgesFor(p, { hot: sales?.[p.id] > 0 })} /></Reveal>)}</div>
 }
 
 const heroBtn = 'inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-semibold transition active:scale-95'
@@ -60,56 +120,111 @@ function Hero() {
           {[[Download, 'Instant PDF download'], [ShieldCheck, 'Secure payment'], [Zap, 'Read on any device']].map(([I, t]) => <li key={t} className="flex items-center gap-2"><I size={16} /> {t}</li>)}
         </motion.ul>
       </div>
-      <a href="#latest" aria-label="Scroll to products" className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/80"><motion.span animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.6 }} className="block"><ChevronDown /></motion.span></a>
+      <a href="#home-start" aria-label="Scroll to products" className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/80"><motion.span animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.6 }} className="block"><ChevronDown /></motion.span></a>
     </section>
   )
 }
 
 export function Home() {
   const products = useProducts()
+  const sales = useSales()
   const tm = useRows('testimonials')
-  const fade = (d) => ({ initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.6 } })
+  const faqs = useRows('faqs')
+  const all = products || []
+  const featured = all.filter((p) => p.is_featured).slice(0, 4)
+  const fIds = new Set(featured.map((p) => p.id))
+  // Avoid repeating featured products further down when there is enough else to show.
+  const notF = (list) => (list.filter((p) => !fIds.has(p.id)).length ? list.filter((p) => !fIds.has(p.id)) : list)
+  const hottest = sales ? notF(all.filter((p) => sales[p.id] > 0)).sort(byBest(sales)).slice(0, 6) : []
+  const fresh = all.filter(isNew)
+  const latest = notF(fresh.length ? fresh : all).slice(0, 6)
+  const realTm = (tm || []).filter((t) => t.is_published !== false && t.quote)
+  const faqList = (faqs || []).filter((r) => r.is_published !== false).slice(0, 4)
   return (
     <>
       <Hero />
-      <section className={`${wrap} grid gap-4 pb-16 sm:grid-cols-3`}>
-        {[[Download, 'Instant download', 'Get your files the moment you pay.'], [ShieldCheck, 'Secure payment', 'Powered by Flutterwave. We never see your card.'], [Zap, 'Works anywhere', 'Phone, tablet or computer.']].map(([I, t, d]) => (
-          <Reveal key={t}><div className="flex gap-4 rounded-2xl border border-black/10 bg-white p-5"><I className="shrink-0 text-brand" /><div><p className="font-semibold">{t}</p><p className="text-sm opacity-70">{d}</p></div></div></Reveal>
+      <section id="home-start" aria-label="Why buy from us" className={`${wrap} scroll-mt-20 grid gap-4 py-12 sm:grid-cols-3`}>
+        {[[Download, 'Instant download', 'Get your files the moment you pay.'], [ShieldCheck, 'Secure payment', 'Powered by Flutterwave. We never see your card.'], [Zap, 'Works anywhere', 'Read on phone, tablet or computer.']].map(([I, t, d]) => (
+          <Reveal key={t}><div className="flex gap-4 rounded-2xl border border-black/10 bg-white p-5"><I className="shrink-0 text-brand" aria-hidden="true" /><div><p className="font-semibold">{t}</p><p className="text-sm opacity-75">{d}</p></div></div></Reveal>
         ))}
       </section>
-      <section className={`${wrap} pb-16`}>
-        <h2 className="mb-6 text-3xl font-bold">Shop by type</h2>
+
+      {featured.length > 0 && <Section id="featured" title="Featured" sub="Hand-picked reads to start with." to="/shop?featured=1">
+        <div className={`grid gap-6 ${featured.length > 1 ? 'lg:grid-cols-2' : ''}`}>{featured.map((p, i) => <Reveal key={p.id} delay={i * 0.06}><FeaturedCard p={p} /></Reveal>)}</div>
+      </Section>}
+
+      <Section id="types" title="Shop by type">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {(products ? types.filter(([t]) => products.some((p) => p.product_type === t)) : types).map(([t, l]) => <Link key={t} to={`/shop?type=${t}`} className="rounded-2xl bg-brand px-5 py-8 font-serif text-xl text-white transition hover:-translate-y-1 hover:bg-brand-dark">{l}</Link>)}
+          {(products ? types.filter(([t]) => all.some((p) => p.product_type === t)) : types).map(([t, l]) => <Link key={t} to={`/shop?type=${t}`} className="rounded-2xl bg-brand px-5 py-8 font-serif text-xl text-white transition hover:-translate-y-1 hover:bg-brand-dark">{l}</Link>)}
+        </div>
+      </Section>
+
+      {hottest.length > 0 && <Section id="hottest" title="Best sellers" sub="What other readers are buying most." to="/shop?sort=best">
+        <Row list={hottest} render={(p) => <Card p={p} badges={badgesFor(p, { hot: true })} />} />
+      </Section>}
+
+      <Section id="latest" title={fresh.length ? 'New arrivals' : 'Latest products'} sub={fresh.length ? 'Fresh on the shelf this month.' : undefined} to="/shop?sort=new">
+        {products ? (latest.length ? <Row list={latest} render={(p) => <Card p={p} badges={badgesFor(p, { hot: sales?.[p.id] > 0 })} />} /> : <p className="py-10 text-center opacity-60">New products are on the way. Check back soon.</p>)
+          : <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((i) => <Skeleton key={i} />)}</div>}
+      </Section>
+
+      <Section id="how" title="How it works" sub="Buying takes about a minute.">
+        <ol className="grid gap-4 sm:grid-cols-3">
+          {[[MousePointerClick, 'Choose', 'Pick a book or product and add it to your cart.'], [CreditCard, 'Pay securely', 'Pay with card, bank transfer or USSD through Flutterwave.'], [Download, 'Download', 'Your download opens straight away and we email you the link.']].map(([I, t, d], i) => (
+            <li key={t}><Reveal delay={i * 0.06}><div className="flex h-full gap-4 rounded-2xl border border-black/10 bg-white p-5"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand font-bold text-white" aria-hidden="true">{i + 1}</span><div><p className="flex items-center gap-2 font-semibold"><I size={18} className="text-brand" aria-hidden="true" /> {t}</p><p className="mt-1 text-sm opacity-75">{d}</p></div></div></Reveal></li>
+          ))}
+        </ol>
+      </Section>
+
+      {realTm.length > 0 && <Section id="reviews" title="What readers say">
+        <div className="grid gap-4 md:grid-cols-3">{realTm.map((t) => <Reveal key={t.id}><figure className="h-full rounded-2xl border border-black/10 bg-white p-6"><blockquote className="opacity-85">“{t.quote}”</blockquote><figcaption className="mt-4 font-semibold">{t.author_name}</figcaption></figure></Reveal>)}</div>
+      </Section>}
+
+      <section aria-labelledby="nl-h" className={`${wrap} pb-16`}>
+        <div className="rounded-3xl bg-brand-dark p-8 text-white md:flex md:items-center md:justify-between md:gap-10 md:p-10">
+          <div className="max-w-md"><h2 id="nl-h" className="text-3xl font-bold">Get new releases first</h2><p className="mt-2 text-white/80">One short email when a new book drops, plus occasional discounts. No spam.</p></div>
+          <div className="mt-2 w-full md:max-w-md"><Newsletter /></div>
         </div>
       </section>
-      <section id="latest" className={`${wrap} scroll-mt-20`}>
-        <div className="mb-6 flex items-end justify-between"><h2 className="text-3xl font-bold">Latest products</h2><Link to="/shop" className="font-medium text-brand">View all</Link></div>
-        <Grid list={products && products.slice(0, 6)} />
-      </section>
-      {tm?.length > 0 && <section className={`${wrap} pt-16`}><h2 className="mb-6 text-3xl font-bold">What readers say</h2><div className="grid gap-4 md:grid-cols-3">{tm.filter((t) => t.is_published !== false).map((t) => <Reveal key={t.id}><figure className="h-full rounded-2xl border border-black/10 bg-white p-6"><blockquote className="opacity-80">“{t.quote}”</blockquote><figcaption className="mt-4 font-semibold">{t.author_name}</figcaption></figure></Reveal>)}</div></section>}
+
+      {faqList.length > 0 && <Section id="faq-preview" title="Questions" to="/faq">
+        <div className="space-y-3">{faqList.map((r) => <details key={r.id} className="rounded-2xl border border-black/10 bg-white p-5"><summary className="min-h-6 cursor-pointer list-none font-serif text-lg font-semibold marker:hidden">{r.question}</summary><p className="mt-3 whitespace-pre-line opacity-80">{r.answer}</p></details>)}</div>
+      </Section>}
     </>
   )
 }
 
+const sortOpts = [['new', 'Newest'], ['best', 'Best selling'], ['low', 'Price: low to high'], ['high', 'Price: high to low']]
 export function Shop() {
   const products = useProducts()
+  const sales = useSales()
   const [sp, setSp] = useSearchParams()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(sp.get('q') || '')
   const type = sp.get('type') || ''
-  const list = products && products.filter((p) => (!type || p.product_type === type) && p.title.toLowerCase().includes(q.toLowerCase()))
-  const chip = (on) => `rounded-full border px-4 py-2 text-sm font-medium transition ${on ? 'border-brand bg-brand text-white' : 'border-black/15 bg-white hover:bg-black/5'}`
+  const sort = sp.get('sort') || 'new'
+  const featured = sp.get('featured') === '1'
+  const setParam = (k, v) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }) }
+  const needle = q.trim().toLowerCase()
+  const list = products && products
+    .filter((p) => (!type || p.product_type === type) && (!featured || p.is_featured) && (!needle || `${p.title} ${p.subtitle || ''}`.toLowerCase().includes(needle)))
+    .sort(sort === 'best' ? byBest(sales) : sorters[sort] || sorters.new)
+  const chip = (on) => `min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition ${on ? 'border-brand bg-brand text-white' : 'border-black/15 bg-white hover:bg-black/5'}`
   return (
     <div className={`${wrap} py-12`}>
       <h1 className="text-4xl font-bold md:text-5xl">Shop</h1>
-      <div className="my-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2">
-          <button className={chip(!type)} onClick={() => setSp({})}>All</button>
-          {(products ? types.filter(([t]) => products.some((p) => p.product_type === t)) : types).map(([t, l]) => <button key={t} className={chip(type === t)} onClick={() => setSp({ type: t })}>{l}</button>)}
+      <div className="my-8 space-y-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by type">
+          <button className={chip(!type)} aria-pressed={!type} onClick={() => setParam('type', '')}>All</button>
+          {(products ? types.filter(([t]) => products.some((p) => p.product_type === t)) : types).map(([t, l]) => <button key={t} className={chip(type === t)} aria-pressed={type === t} onClick={() => setParam('type', t)}>{l}</button>)}
+          {featured && <button className={chip(true)} onClick={() => setParam('featured', '')} aria-label="Remove featured filter">★ Featured <X size={14} aria-hidden="true" /></button>}
         </div>
-        <label className="relative md:w-72"><Search size={18} className="absolute left-3 top-3.5 opacity-50" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className="w-full rounded-full border border-black/15 bg-white py-3 pl-10 pr-4" /></label>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="relative flex-1"><span className="sr-only">Search products</span><Search size={18} className="absolute left-3 top-3.5 opacity-50" aria-hidden="true" /><input type="search" value={q} onChange={(e) => { setQ(e.target.value); setParam('q', e.target.value.trim()) }} placeholder="Search products" className="min-h-12 w-full rounded-full border border-black/15 bg-white py-3 pl-10 pr-4" /></label>
+          <label className="flex items-center gap-2 text-sm font-medium"><span className="shrink-0">Sort by</span><select value={sort} onChange={(e) => setParam('sort', e.target.value === 'new' ? '' : e.target.value)} className="min-h-12 rounded-full border border-black/15 bg-white px-4">{sortOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        </div>
+        {list && <p className="text-sm opacity-70" role="status" aria-live="polite">{list.length} {list.length === 1 ? 'product' : 'products'}</p>}
       </div>
-      <Grid list={list} />
+      <Grid list={list} sales={sales} />
     </div>
   )
 }

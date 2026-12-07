@@ -72,7 +72,7 @@ function CartDrawer() {
   )
 }
 
-function Newsletter() {
+export function Newsletter() {
   const [e, setE] = useState(''), [s, setS] = useState('')
   async function go(ev) {
     ev.preventDefault()
@@ -95,7 +95,7 @@ function Footer() {
   const { s, links } = useSite()
   return (
     <footer className="mt-24 bg-brand-dark text-white">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-14 md:grid-cols-3">
         <div><h3 className="text-2xl font-semibold">{s.site_name}</h3><p className="mt-3 max-w-xs text-white/70">{s.tagline}</p><div className="mt-5"><Socials links={links} /></div></div>
         <div><h4 className="text-sm font-semibold uppercase tracking-wider">Quick links</h4><div className="mt-4 flex flex-col gap-3 text-white/80">{links0.map(([to, l]) => <Link key={to} to={to} className="w-fit underline-offset-4 hover:text-white hover:underline">{l}</Link>)}<Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms &amp; Conditions</Link></div></div>
         <div><h4 className="text-sm font-semibold uppercase tracking-wider">Stay in touch</h4><p className="mt-3 text-white/70">New releases and discounts, straight to your inbox.</p><Newsletter /></div>
