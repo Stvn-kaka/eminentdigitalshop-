@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ShoppingBag, Menu, X, Trash2, CheckCircle2, ShieldCheck } from 'lucide-react'
@@ -14,24 +14,24 @@ function Header() {
   const { items, setOpen } = useCart()
   const [menu, setMenu] = useState(false)
   const { s } = useSite()
-  const cls = ({ isActive }) => `border-b-2 pb-1 text-sm font-semibold transition ${isActive ? 'border-brand text-brand' : 'border-transparent opacity-70 hover:border-black/25 hover:opacity-100'}`
+  const cls = ({ isActive }) => `inline-flex min-h-11 items-center border-b-2 text-sm font-semibold transition ${isActive ? 'border-brand text-brand' : 'border-transparent opacity-70 hover:border-black/25 hover:opacity-100'}`
   return (
     <header className="sticky top-0 z-30 border-b border-black/10 bg-cream/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
-        <Link to="/" className="flex items-center gap-3">
+        <Link to="/" className="flex min-h-11 items-center gap-3" aria-label={`${s.site_name}, home`}>
           <img src="/logo.jpg" alt="" className="h-11 w-11 rounded-full" />
           <span className="hidden font-serif text-xl font-semibold sm:inline">{s.site_name}</span>
         </Link>
-        <nav className="hidden gap-8 md:flex">{links0.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} className={cls}>{l}</NavLink>)}</nav>
+        <nav aria-label="Main" className="hidden gap-8 md:flex">{links0.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} className={cls}>{l}</NavLink>)}</nav>
         <div className="flex items-center gap-2">
-          <button onClick={() => setOpen(true)} aria-label="Open cart" className="relative rounded-full p-3 hover:bg-black/5">
+          <button onClick={() => setOpen(true)} aria-label={`Open cart, ${items.length} ${items.length === 1 ? 'item' : 'items'}`} className="relative rounded-full p-3 hover:bg-black/5">
             <ShoppingBag size={22} />
             {items.length > 0 && <motion.span key={items.length} initial={{ scale: 0.4 }} animate={{ scale: 1 }} className="absolute right-0 top-0 grid h-5 w-5 place-items-center rounded-full bg-accent text-xs font-bold text-white">{items.length}</motion.span>}
           </button>
-          <button className="rounded-full p-3 hover:bg-black/5 md:hidden" aria-label="Menu" onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
+          <button className="rounded-full p-3 hover:bg-black/5 md:hidden" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} aria-controls="mobile-menu" onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
         </div>
       </div>
-      {menu && <nav className="flex flex-col gap-4 border-t border-black/10 px-5 py-4 md:hidden">{links0.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenu(false)} className={cls}>{l}</NavLink>)}</nav>}
+      {menu && <nav id="mobile-menu" aria-label="Main" className="flex flex-col gap-1 border-t border-black/10 px-5 py-3 md:hidden">{links0.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenu(false)} className={({ isActive }) => `flex min-h-12 items-center rounded-lg px-2 text-base font-semibold ${isActive ? 'bg-green-50 text-brand' : 'hover:bg-black/5'}`}>{l}</NavLink>)}</nav>}
     </header>
   )
 }
@@ -39,23 +39,32 @@ function Header() {
 function CartDrawer() {
   const { items, remove, open, setOpen } = useCart()
   const { fmt, fmtTotal } = useMoney()
+  const closeRef = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const back = document.activeElement
+    const t = setTimeout(() => closeRef.current?.focus(), 50)
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => { clearTimeout(t); document.removeEventListener('keydown', onKey); back?.focus?.() }
+  }, [open])
   return (
     <AnimatePresence>
       {open && (
         <>
           <motion.div className="fixed inset-0 z-40 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-          <motion.aside className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'tween', duration: 0.3 }}>
+          <motion.aside role="dialog" aria-modal="true" aria-labelledby="cart-h" className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'tween', duration: 0.3 }}>
             <div className="flex items-center justify-between border-b border-black/10 p-5">
-              <h2 className="text-2xl font-semibold">Your cart</h2>
-              <button onClick={() => setOpen(false)} aria-label="Close cart" className="rounded-full p-2 hover:bg-black/5"><X /></button>
+              <h2 id="cart-h" className="text-2xl font-semibold">Your cart</h2>
+              <button ref={closeRef} onClick={() => setOpen(false)} aria-label="Close cart" className="grid h-11 w-11 place-items-center rounded-full hover:bg-black/5"><X /></button>
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto p-5">
               {!items.length && <div className="py-10 text-center"><p className="opacity-70">Your cart is empty.</p><Link to="/shop" onClick={() => setOpen(false)} className={`${primary} mt-5`}>Browse the shop</Link></div>}
               {items.map((i) => (
                 <div key={i.id} className="flex items-center gap-4">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"><Cover p={i} /></div>
-                  <div className="flex-1"><p className="font-medium leading-tight">{i.title}</p><p className="text-sm opacity-70">{fmt(i)}</p></div>
-                  <button onClick={() => remove(i.id)} aria-label="Remove" className="rounded-full p-2 text-accent hover:bg-red-50"><Trash2 size={18} /></button>
+                  <div className="flex-1"><p className="font-medium leading-tight">{i.title}</p><p className="opacity-80">{fmt(i)}</p></div>
+                  <button onClick={() => remove(i.id)} aria-label={`Remove ${i.title}`} className="grid h-11 w-11 place-items-center rounded-full text-accent hover:bg-red-50"><Trash2 size={18} /></button>
                 </div>
               ))}
             </div>
@@ -101,7 +110,7 @@ function Toast() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t) }, [toast])
   const show = toast && pathname !== '/checkout'
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" role="status" aria-live="polite">
+    <div className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 ${pathname.startsWith('/shop/') ? 'bottom-24 md:bottom-4' : 'bottom-4'}`} role="status" aria-live="polite">
       <AnimatePresence>
         {show && (
           <motion.div key={toast.at} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-ink p-3 pl-4 text-white shadow-2xl">
@@ -121,11 +130,11 @@ function Footer() {
   return (
     <footer className="mt-24 bg-brand-dark text-white">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-14 md:grid-cols-3">
-        <div><h3 className="text-2xl font-semibold">{s.site_name}</h3><p className="mt-3 max-w-xs text-white/70">{s.tagline}</p><div className="mt-5"><Socials links={links} /></div></div>
-        <div><h4 className="text-sm font-semibold uppercase tracking-wider">Quick links</h4><div className="mt-4 flex flex-col gap-3 text-white/80">{links0.map(([to, l]) => <Link key={to} to={to} className="w-fit underline-offset-4 hover:text-white hover:underline">{l}</Link>)}<Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms &amp; Conditions</Link></div></div>
-        <div><h4 className="text-sm font-semibold uppercase tracking-wider">Stay in touch</h4><p className="mt-3 text-white/70">New releases and discounts, straight to your inbox.</p><Newsletter /></div>
+        <div><p className="font-serif text-2xl font-semibold">{s.site_name}</p><p className="mt-3 max-w-xs text-white/80">{s.tagline}</p><div className="mt-5"><Socials links={links} /></div></div>
+        <div><h2 className="font-sans text-sm font-semibold uppercase tracking-wider">Quick links</h2><nav aria-label="Footer" className="mt-3 flex flex-col text-white/85">{[...links0, ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 w-fit items-center underline-offset-4 hover:text-white hover:underline">{l}</Link>)}</nav></div>
+        <div><h2 className="font-sans text-sm font-semibold uppercase tracking-wider">Stay in touch</h2><p className="mt-3 text-white/80">New releases and discounts, straight to your inbox.</p><Newsletter /></div>
       </div>
-      <p className="border-t border-white/10 py-5 text-center text-sm text-white/60">© {new Date().getFullYear()} {s.site_name}. Secure payments by Flutterwave.</p>
+      <p className="border-t border-white/10 py-5 text-center text-sm text-white/75">© {new Date().getFullYear()} {s.site_name}. Secure payments by Flutterwave.</p>
     </footer>
   )
 }
@@ -133,5 +142,5 @@ function Footer() {
 export default function Layout() {
   const { pathname } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
-  return <><Header /><main><Outlet /></main><Footer /><CartDrawer /><Toast /></>
+  return <><a href="#main" className="skip-link">Skip to content</a><Header /><main id="main" tabIndex={-1} className="outline-none"><Outlet /></main><Footer /><CartDrawer /><Toast /></>
 }

@@ -40,7 +40,7 @@ function AddButton({ p, size = 'sm' }) {
 }
 const Price = ({ p, big }) => {
   const { fmt } = useMoney()
-  return <div><span className={`font-semibold ${big ? 'text-2xl' : ''}`}>{fmt(p)}</span>{p.compare_at_price_kobo > p.price_kobo && <span className="ml-2 text-sm line-through opacity-60"><span className="sr-only">Was </span>{fmt(p, 'compare')}</span>}</div>
+  return <div><span className={`font-semibold ${big ? 'text-2xl' : ''}`}>{fmt(p)}</span>{p.compare_at_price_kobo > p.price_kobo && <span className="ml-2 text-sm line-through opacity-70"><span className="sr-only">Was </span>{fmt(p, 'compare')}</span>}</div>
 }
 
 function Card({ p, badges = badgesFor(p) }) {
@@ -49,7 +49,7 @@ function Card({ p, badges = badgesFor(p) }) {
       <Badges list={badges} />
       <Link to={`/shop/${p.slug}`} className="block aspect-[4/3] overflow-hidden" tabIndex={-1} aria-hidden="true"><div className="h-full w-full transition duration-500 group-hover:scale-105"><Cover p={p} /></div></Link>
       <div className="flex flex-1 flex-col gap-3 p-5">
-        <Link to={`/shop/${p.slug}`} className="font-serif text-xl leading-snug underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
+        <Link to={`/shop/${p.slug}`} className="-my-2 block py-2 font-serif text-xl leading-snug underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2"><Price p={p} /><AddButton p={p} /></div>
       </div>
     </div>
@@ -63,7 +63,7 @@ function FeaturedCard({ p }) {
       <Link to={`/shop/${p.slug}`} tabIndex={-1} aria-hidden="true" className="block aspect-[4/3] overflow-hidden bg-black/5 sm:aspect-auto sm:min-h-72"><div className="h-full w-full transition duration-500 group-hover:scale-105"><Cover p={p} /></div></Link>
       <div className="flex flex-col gap-3 p-6">
         <p className="text-xs font-bold uppercase tracking-widest text-accent">★ Featured</p>
-        <Link to={`/shop/${p.slug}`} className="font-serif text-2xl font-bold leading-tight underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
+        <Link to={`/shop/${p.slug}`} className="-my-2 block py-2 font-serif text-2xl font-bold leading-tight underline-offset-4 hover:text-brand hover:underline">{p.title}</Link>
         {p.subtitle && <p className="opacity-75">{p.subtitle}</p>}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2"><Price p={p} big /><AddButton p={p} /></div>
       </div>
@@ -121,7 +121,7 @@ function Hero() {
           {[[Download, 'Instant PDF download'], [ShieldCheck, 'Secure payment'], [Zap, 'Read on any device']].map(([I, t]) => <li key={t} className="flex items-center gap-2"><I size={16} /> {t}</li>)}
         </motion.ul>
       </div>
-      <a href="#home-start" aria-label="Scroll to products" className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/80"><motion.span animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.6 }} className="block"><ChevronDown /></motion.span></a>
+      <a href="#home-start" aria-label="Scroll to products" className="absolute bottom-4 left-1/2 grid h-11 w-11 -translate-x-1/2 place-items-center text-white/85"><motion.span animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.6 }} className="block"><ChevronDown /></motion.span></a>
     </section>
   )
 }
@@ -146,7 +146,7 @@ export function Home() {
       <Hero />
       <section id="home-start" aria-label="Why buy from us" className={`${wrap} scroll-mt-20 grid gap-4 py-12 sm:grid-cols-3`}>
         {[[Download, 'Instant download', 'Get your files the moment you pay.'], [ShieldCheck, 'Secure payment', 'Powered by Flutterwave. We never see your card.'], [Zap, 'Works anywhere', 'Read on phone, tablet or computer.']].map(([I, t, d]) => (
-          <Reveal key={t}><div className="flex gap-4 rounded-2xl border border-black/10 bg-white p-5"><I className="shrink-0 text-brand" aria-hidden="true" /><div><p className="font-semibold">{t}</p><p className="text-sm opacity-75">{d}</p></div></div></Reveal>
+          <Reveal key={t}><div className="flex gap-4 rounded-2xl border border-black/10 bg-white p-5"><I className="shrink-0 text-brand" aria-hidden="true" /><div><p className="font-semibold">{t}</p><p className="opacity-80">{d}</p></div></div></Reveal>
         ))}
       </section>
 
@@ -163,14 +163,14 @@ export function Home() {
       </Section>}
 
       <Section id="latest" title={fresh.length ? 'New arrivals' : 'Latest products'} sub={fresh.length ? 'Fresh on the shelf this month.' : undefined} to="/shop?sort=new">
-        {products ? (latest.length ? <Row list={latest} render={(p) => <Card p={p} badges={badgesFor(p, { hot: sales?.[p.id] > 0 })} />} /> : <p className="py-10 text-center opacity-60">New products are on the way. Check back soon.</p>)
+        {products ? (latest.length ? <Row list={latest} render={(p) => <Card p={p} badges={badgesFor(p, { hot: sales?.[p.id] > 0 })} />} /> : <p className="py-10 text-center opacity-75">New products are on the way. Check back soon.</p>)
           : <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((i) => <Skeleton key={i} />)}</div>}
       </Section>
 
       <Section id="how" title="How it works" sub="Buying takes about a minute.">
         <ol className="grid gap-4 sm:grid-cols-3">
           {[[MousePointerClick, 'Choose', 'Pick a book or product and add it to your cart.'], [CreditCard, 'Pay securely', 'Pay with card, bank transfer or USSD through Flutterwave.'], [Download, 'Download', 'Your download opens straight away and we email you the link.']].map(([I, t, d], i) => (
-            <li key={t}><Reveal delay={i * 0.06}><div className="flex h-full gap-4 rounded-2xl border border-black/10 bg-white p-5"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand font-bold text-white" aria-hidden="true">{i + 1}</span><div><p className="flex items-center gap-2 font-semibold"><I size={18} className="text-brand" aria-hidden="true" /> {t}</p><p className="mt-1 text-sm opacity-75">{d}</p></div></div></Reveal></li>
+            <li key={t}><Reveal delay={i * 0.06}><div className="flex h-full gap-4 rounded-2xl border border-black/10 bg-white p-5"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand font-bold text-white" aria-hidden="true">{i + 1}</span><div><p className="flex items-center gap-2 font-semibold"><I size={18} className="text-brand" aria-hidden="true" /> {t}</p><p className="mt-1 opacity-80">{d}</p></div></div></Reveal></li>
           ))}
         </ol>
       </Section>
@@ -255,17 +255,23 @@ export function Product() {
           <div className="rounded-2xl border border-black/10 bg-white p-5">
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-3xl font-semibold">{fmt(p)}</span>
-              {p.compare_at_price_kobo > p.price_kobo && <span className="text-lg line-through opacity-60"><span className="sr-only">Was </span>{fmt(p, 'compare')}</span>}
+              {p.compare_at_price_kobo > p.price_kobo && <span className="text-lg line-through opacity-70"><span className="sr-only">Was </span>{fmt(p, 'compare')}</span>}
               {pct > 0 && <span className="rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-white">You save {pct}%</span>}
             </p>
-            <ul className="mt-4 space-y-2 text-sm">{perks.map(([I, t]) => <li key={t} className="flex items-center gap-2"><I size={16} className="shrink-0 text-brand" aria-hidden="true" /> {t}</li>)}</ul>
+            <ul className="mt-4 space-y-2">{perks.map(([I, t]) => <li key={t} className="flex items-center gap-2"><I size={16} className="shrink-0 text-brand" aria-hidden="true" /> {t}</li>)}</ul>
             <div className="mt-5 flex flex-wrap gap-3">
-              <button className={`${primary} flex-1`} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>{free ? 'Get it free' : `Buy now · ${fmt(p)}`}</button>
+              <button className={`${primary} flex-1 whitespace-nowrap`} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>{free ? 'Get it free' : `Buy now · ${fmt(p)}`}</button>
               <button className={ghost} onClick={() => add(p)} disabled={inCart}>{inCart ? <><Check size={16} /> In your cart</> : 'Add to cart'}</button>
             </div>
-            <p className="mt-4 flex items-start gap-2 text-sm opacity-75"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Secure payment with Flutterwave (card, bank transfer or USSD). Your download opens right after you pay, and we email you the link.</p>
+            <p className="mt-4 flex items-start gap-2 opacity-80"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Secure payment with Flutterwave (card, bank transfer or USSD). Your download opens right after you pay, and we email you the link.</p>
           </div>
-          {p.description && <div><h2 className="mb-2 text-2xl font-bold">About this {(typeName[p.product_type] || 'product').toLowerCase()}</h2><p className="max-w-prose whitespace-pre-line leading-relaxed opacity-85">{p.description}</p></div>}
+          {p.description && <div className="pb-24 md:pb-0"><h2 className="mb-2 text-2xl font-bold">About this {(typeName[p.product_type] || 'product').toLowerCase()}</h2><p className="max-w-prose whitespace-pre-line leading-relaxed opacity-85">{p.description}</p></div>}
+        </div>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur md:hidden">
+        <div className="mx-auto flex max-w-md items-center gap-3">
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.title}</p><p className="font-semibold">{fmt(p)}</p></div>
+          <button className={`${primary} shrink-0 px-5`} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>{free ? 'Get it free' : 'Buy now'}</button>
         </div>
       </div>
     </div>
@@ -321,21 +327,21 @@ export function Checkout() {
           {items.map((i) => <div key={i.id} className="flex items-center justify-between gap-3 border-b border-black/5 py-3"><span className="min-w-0">{i.title}</span><span className="flex shrink-0 items-center gap-3">{fmt(i)}<button type="button" onClick={() => remove(i.id)} className="min-h-11 text-sm font-medium text-accent underline-offset-4 hover:underline" aria-label={`Remove ${i.title}`}>Remove</button></span></div>)}
           <p className="mt-4 flex justify-between text-lg font-semibold"><span>Total</span><span>{fmtTotal(items)}</span></p>
           {note(items) && <p className="mt-2 text-sm opacity-70">{note(items)}</p>}
-          <p className="mt-3 text-sm opacity-75">PDF downloads · No delivery fees · Pay once, keep forever</p>
+          <p className="mt-3 opacity-80">PDF downloads · No delivery fees · Pay once, keep forever</p>
         </section>
         <form onSubmit={pay} className="space-y-4" noValidate={false}>
           <h1 className="text-3xl font-bold">Your details</h1>
           <label className="block text-sm font-semibold">Email address
             <input required type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" aria-describedby="email-help" className={inp} />
-            <span id="email-help" className="mt-1 block font-normal opacity-70">Only used to send your download link. No spam.</span>
+            <span id="email-help" className="mt-1 block text-base font-normal opacity-80">Only used to send your download link. No spam.</span>
           </label>
           <label className="block text-sm font-semibold">Full name <span className="font-normal opacity-70">(optional)</span>
             <input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inp} />
           </label>
           {err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
           <button disabled={busy} className={`${primary} w-full disabled:opacity-60`}>{busy ? 'Opening secure payment…' : total === 0 ? 'Get it free' : `Pay ${fmtTotal(items)} securely`}</button>
-          <p className="flex items-start gap-2 text-sm opacity-75"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> You'll pay on Flutterwave's secure page by card, bank transfer or USSD. We never see your card details.</p>
-          <div className="rounded-2xl bg-green-50 p-4 text-sm">
+          <p className="flex items-start gap-2 opacity-80"><ShieldCheck size={16} className="mt-1 shrink-0" aria-hidden="true" /> You'll pay on Flutterwave's secure page by card, bank transfer or USSD. We never see your card details.</p>
+          <div className="rounded-2xl bg-green-50 p-4">
             <p className="font-semibold text-brand">What happens after I pay?</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 opacity-85">
               <li>You come straight back here and your download is ready.</li>

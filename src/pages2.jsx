@@ -3,9 +3,9 @@ import { Mail, Phone } from 'lucide-react'
 import { useSite, useRows } from './lib/site'
 import { supabase } from './lib/supabase'
 import { Reveal, Socials, primary } from './ui'
-const wrap = 'mx-auto max-w-3xl px-5 py-14'
+const wrap = 'mx-auto max-w-3xl px-5 py-14 [&_p]:max-w-prose'
 const Title = ({ children, sub }) => <><h1 className="text-4xl font-bold md:text-5xl">{children}</h1>{sub && <p className="mt-3 text-lg opacity-70">{sub}</p>}</>
-const Empty = ({ t }) => <p className="mt-8 rounded-2xl border border-dashed border-black/20 p-8 text-center opacity-60">{t}</p>
+const Empty = ({ t }) => <p className="mt-8 rounded-2xl border border-dashed border-black/20 p-8 text-center opacity-75">{t}</p>
 
 export function About() {
   const { s } = useSite()

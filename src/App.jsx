@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom'
+import { MotionConfig } from 'framer-motion'
 import { CartProvider } from './lib/cart'
 import { MoneyProvider } from './lib/money'
 import Layout from './Layout'
@@ -8,7 +9,7 @@ import { About, Faq, Contact, Legal } from './pages2'
 import { Success, DownloadPage } from './orderpages'
 export default function App() {
   return (
-    <MoneyProvider><CartProvider>
+    <MotionConfig reducedMotion="user"><MoneyProvider><CartProvider>
       <Routes>
         <Route path="admin/*" element={<Admin />} />
         <Route element={<Layout />}>
@@ -23,6 +24,6 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-    </CartProvider></MoneyProvider>
+    </CartProvider></MoneyProvider></MotionConfig>
   )
 }

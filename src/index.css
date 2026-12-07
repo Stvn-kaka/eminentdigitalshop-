@@ -29,3 +29,9 @@ body { overflow-x: clip; }
   .cat-shine { display: none; }
   .cat-arrow { opacity: 1; transform: none; }
 }
+/* Comfort and accessibility */
+body { line-height: 1.6; font-size: 1rem; }
+select:focus-visible, textarea:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible, details:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 60; background: var(--color-brand); color: #fff; padding: .75rem 1rem; border-radius: .75rem; font-weight: 600; }
+.skip-link:focus { top: 1rem; }
+summary { min-height: 44px; display: flex; align-items: center; }
