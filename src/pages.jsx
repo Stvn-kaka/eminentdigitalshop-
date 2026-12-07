@@ -114,7 +114,7 @@ function Hero() {
         <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(2.4rem,8vw,5rem)] font-bold leading-[1.05]">{words.map((w, i) => <motion.span key={i} className="mr-[0.25em] inline-block" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.08, duration: 0.6 }}>{w}</motion.span>)}</h1>
         <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }} className="mx-auto mt-6 max-w-2xl text-lg text-white/85 sm:text-xl">{s.hero_subtext}</motion.p>
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85 }} className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link to="/shop" className={`${heroBtn} bg-accent text-white shadow-lg hover:bg-red-600`}>Browse the books <ArrowRight size={18} /></Link>
+          <Link to="/shop" className={`${heroBtn} bg-accent text-white shadow-lg hover:bg-red-600`}>Explore the shop <ArrowRight size={18} /></Link>
           <a href="#how" className={`${heroBtn} border border-white/50 text-white hover:bg-white/10`}>How buying works</a>
         </motion.div>
         <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-white/80">
@@ -150,7 +150,7 @@ export function Home() {
         ))}
       </section>
 
-      {featured.length > 0 && <Section id="featured" title="Featured" sub="Hand-picked reads to start with." to="/shop?featured=1">
+      {featured.length > 0 && <Section id="featured" title="Featured" sub="Hand-picked favourites to start with." to="/shop?featured=1">
         <div className={`grid gap-6 ${featured.length > 1 ? 'lg:grid-cols-2' : ''}`}>{featured.map((p, i) => <Reveal key={p.id} delay={i * 0.06}><FeaturedCard p={p} /></Reveal>)}</div>
       </Section>}
 
@@ -158,7 +158,7 @@ export function Home() {
         <CategoryCards products={products} />
       </Section>
 
-      {hottest.length > 0 && <Section id="hottest" title="Best sellers" sub="What other readers are buying most." to="/shop?sort=best">
+      {hottest.length > 0 && <Section id="hottest" title="Best sellers" sub="What customers are buying most." to="/shop?sort=best">
         <Row list={hottest} render={(p) => <Card p={p} badges={badgesFor(p, { hot: true })} />} />
       </Section>}
 
@@ -169,7 +169,7 @@ export function Home() {
 
       <Section id="how" title="How it works" sub="Buying takes about a minute.">
         <ol className="grid gap-4 sm:grid-cols-3">
-          {[[MousePointerClick, 'Choose', 'Pick a book or product and add it to your cart.'], [CreditCard, 'Pay securely', 'Pay with card, bank transfer or USSD through Flutterwave.'], [Download, 'Download', 'Your download opens straight away and we email you the link.']].map(([I, t, d], i) => (
+          {[[MousePointerClick, 'Choose', 'Pick a book, course, template or guide and add it to your cart.'], [CreditCard, 'Pay securely', 'Pay with card, bank transfer or USSD through Flutterwave.'], [Download, 'Download', 'Your download opens straight away and we email you the link.']].map(([I, t, d], i) => (
             <li key={t}><Reveal delay={i * 0.06}><div className="flex h-full gap-4 rounded-2xl border border-black/10 bg-white p-5"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand font-bold text-white" aria-hidden="true">{i + 1}</span><div><p className="flex items-center gap-2 font-semibold"><I size={18} className="text-brand" aria-hidden="true" /> {t}</p><p className="mt-1 opacity-80">{d}</p></div></div></Reveal></li>
           ))}
         </ol>
@@ -181,7 +181,7 @@ export function Home() {
 
       <section aria-labelledby="nl-h" className={`${wrap} pb-16`}>
         <div className="rounded-3xl bg-brand-dark p-8 text-white md:flex md:items-center md:justify-between md:gap-10 md:p-10">
-          <div className="max-w-md"><h2 id="nl-h" className="text-3xl font-bold">Get new releases first</h2><p className="mt-2 text-white/80">One short email when a new book drops, plus occasional discounts. No spam.</p></div>
+          <div className="max-w-md"><h2 id="nl-h" className="text-3xl font-bold">Be first to hear about new releases</h2><p className="mt-2 text-white/80">One short email when something new drops, plus occasional discounts. No spam.</p></div>
           <div className="mt-2 w-full md:max-w-md"><Newsletter /></div>
         </div>
       </section>
@@ -320,7 +320,7 @@ export function Checkout() {
     } catch { setErr("We couldn't reach the payment page. Check your internet connection and try again.") }
     setBusy(false)
   }
-  if (!items.length) return <div className={`${wrap} py-24 text-center`}><h1 className="text-3xl font-bold">Your cart is empty</h1><p className="mt-2 opacity-70">Pick a book you like and it will show up here.</p><Link to="/shop" className={`${primary} mt-6`}>Browse the shop</Link></div>
+  if (!items.length) return <div className={`${wrap} py-24 text-center`}><h1 className="text-3xl font-bold">Your cart is empty</h1><p className="mt-2 opacity-70">Pick something you like and it will show up here.</p><Link to="/shop" className={`${primary} mt-6`}>Browse the shop</Link></div>
   const inp = 'mt-1 min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-base'
   return (
     <div className={`${wrap} max-w-4xl py-10`}>
@@ -364,7 +364,7 @@ export function NotFound({ what = 'page' }) {
     <div className={`${wrap} py-24 text-center`}>
       <p className="text-6xl" aria-hidden="true">📚</p>
       <h1 className="mt-4 text-4xl font-bold">We can't find that {what}</h1>
-      <p className="mx-auto mt-3 max-w-md opacity-75">It may have moved or the link may be mistyped. The books are all in the shop.</p>
+      <p className="mx-auto mt-3 max-w-md opacity-75">It may have moved or the link may be mistyped. Everything we sell is in the shop.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3"><Link to="/shop" className={primary}>Browse the shop</Link><Link to="/" className={ghost}>Go home</Link></div>
     </div>
   )

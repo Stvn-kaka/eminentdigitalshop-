@@ -34,7 +34,7 @@ export function Success() {
     <div className={box}>
       <CheckCircle2 className="mx-auto text-brand" size={56} aria-hidden="true" />
       <h1 className="mt-4 text-3xl font-bold">Thank you! Your order is ready</h1>
-      <p className="mt-2 opacity-75">Order {d.order_number}. Tap below to download. Enjoy your reading!</p>
+      <p className="mt-2 opacity-75">Order {d.order_number}. Everything you bought is ready below. Enjoy!</p>
       <div className="mt-8 space-y-3">{d.items.map((i, n) => <div key={i.key || i.download_token || n} className="space-y-2">
         {i.delivery && i.delivery !== 'download' && <Link to="/library" className={`${primary} w-full`}><BookOpen size={18} aria-hidden="true" /> Read {i.title_snapshot}</Link>}
         {i.download_token && <Link to={`/download/${i.download_token}`} className={i.delivery === 'both' ? `${ghost} w-full` : `${primary} w-full`}><Download size={18} aria-hidden="true" /> Download {i.title_snapshot}</Link>}
