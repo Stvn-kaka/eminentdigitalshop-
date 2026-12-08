@@ -122,7 +122,7 @@ function Hero() {
         <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(2.4rem,8vw,5rem)] font-bold leading-[1.05]">{words.map((w, i) => <motion.span key={i} className="mr-[0.25em] inline-block" initial={{ y: 18 }} animate={{ y: 0 }} transition={{ delay: i * 0.05, duration: 0.5 }}>{w}</motion.span>)}</h1>
         <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }} className="mx-auto mt-6 max-w-2xl text-lg text-white/85 sm:text-xl">{s.hero_subtext}</motion.p>
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85 }} className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link to="/shop" className={`${heroBtn} bg-accent text-white shadow-lg hover:bg-red-600`}>Explore the shop <ArrowRight size={18} /></Link>
+          <Link to="/shop" className={`${heroBtn} bg-accent text-white shadow-lg hover:bg-red-600`}>See all products <ArrowRight size={18} /></Link>
           <a href="#how" className={`${heroBtn} border border-white/50 text-white hover:bg-white/10`}>How buying works</a>
         </motion.div>
         <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-white/80">
