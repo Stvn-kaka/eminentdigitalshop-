@@ -20,13 +20,22 @@ export default async (req) => {
   await sb.from('payments').insert({ order_id: order.id, reference: ref, amount_kobo: total, currency })
   const site = siteUrl(req)
   if (total === 0) { await fulfill(sb, order.id); return json({ link: `${site}/order/success?tx_ref=${ref}` }) }
-  if (!process.env.FLW_SECRET_KEY) return json({ error: 'Payments are not switched on yet.' }, 503)
+  // Any failure to open the payment page is saved on the payment row (payments.raw) and logged, so it can be diagnosed.
+  const fail = async (why, detail) => {
+    console.error('[checkout]', why, JSON.stringify(detail))
+    await sb.from('payments').update({ status: 'failed', raw: { stage: 'init', why, detail, at: new Date().toISOString() } }).eq('order_id', order.id)
+  }
+  const key = (process.env.FLW_SECRET_KEY || '').trim()
+  if (!key) { await fail('FLW_SECRET_KEY is not set on Vercel', null); return json({ error: 'Payments are not switched on yet.' }, 503) }
+  const keyInfo = { prefix: key.slice(0, 8), test: /_TEST-/.test(key), len: key.length }
   const pay = (amount, cur) => fetch('https://api.flutterwave.com/v3/payments', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.FLW_SECRET_KEY}`, 'content-type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({ tx_ref: ref, amount, currency: cur, redirect_url: `${site}/order/success`, customer: { email, name: name || email }, customizations: { title: 'Eminent Digital Shop', logo: `${site}/logo.jpg` } }),
-  }).then((r) => r.json()).catch(() => ({}))
+  }).then(async (r) => { const t = await r.text(); try { return { http: r.status, ...JSON.parse(t) } } catch { return { http: r.status, body: t.slice(0, 300) } } })
+    .catch((e) => ({ http: 0, network: String(e?.message || e) }))
   let j = await pay(total / 100, currency)
+  const first = j
   if (!j?.data?.link && usd) {
     // If the payment account can't take USD, fall back to the naira price.
     const ngn = prods.reduce((s, p) => s + p.price_kobo, 0)
@@ -35,5 +44,8 @@ export default async (req) => {
     for (const p of prods) await sb.from('order_items').update({ price_kobo_snapshot: p.price_kobo }).eq('order_id', order.id).eq('product_id', p.id)
     j = await pay(ngn / 100, 'NGN')
   }
-  return j?.data?.link ? json({ link: j.data.link }) : json({ error: 'Payment provider error. Please try again.' }, 502)
+  if (j?.data?.link) return json({ link: j.data.link })
+  const strip = (x) => x && { http: x.http, status: x.status, message: x.message, body: x.body, network: x.network }
+  await fail('Flutterwave did not return a payment link', { key: keyInfo, site, currency, amount: total, first: strip(first), fallback: first === j ? null : strip(j) })
+  return json({ error: 'Payment provider error. Please try again.' }, 502)
 }
