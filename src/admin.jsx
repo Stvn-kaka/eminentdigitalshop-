@@ -138,9 +138,12 @@ function useAdminApp() {
     link?.setAttribute('href', '/admin.webmanifest')
     const title = document.querySelector('meta[name="apple-mobile-web-app-title"]'), prevT = title?.getAttribute('content')
     title?.setAttribute('content', 'Shop Admin')
+    // iPhone takes the home-screen icon from this tag, so the admin keeps its own icon, not My Library's.
+    const touch = document.querySelector('link[rel="apple-touch-icon"]'), prevI = touch?.getAttribute('href')
+    touch?.setAttribute('href', '/app-icon-180.png')
     const on = (e) => { e.preventDefault(); setEv(e) }
     window.addEventListener('beforeinstallprompt', on)
-    return () => { window.removeEventListener('beforeinstallprompt', on); prev && link?.setAttribute('href', prev); prevT && title?.setAttribute('content', prevT) }
+    return () => { window.removeEventListener('beforeinstallprompt', on); prev && link?.setAttribute('href', prev); prevT && title?.setAttribute('content', prevT); prevI && touch?.setAttribute('href', prevI) }
   }, [])
   return ev ? async () => { ev.prompt(); await ev.userChoice; setEv(null) } : null
 }
