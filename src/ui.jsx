@@ -1,7 +1,20 @@
 import { motion } from 'framer-motion'
 const tone = { ebook: 'from-emerald-800 to-green-950', template: 'from-red-700 to-rose-950', guide: 'from-amber-600 to-orange-900', course: 'from-slate-700 to-slate-950' }
-export function Cover({ p }) {
-  if (p.cover_image_url) return <img src={p.cover_image_url} alt={p.title} loading="lazy" className="object-cover w-full h-full" />
+// Built-in covers in /public/covers have small WebP copies (-800 / -1600). Use them when they exist.
+const SIZES = '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw'
+export function Cover({ p, sizes = SIZES, eager = false }) {
+  const u = p.cover_image_url
+  if (u) {
+    const img = { alt: p.title, loading: eager ? 'eager' : 'lazy', decoding: 'async', fetchPriority: eager ? 'high' : 'auto', className: 'object-cover w-full h-full' }
+    const m = /^\/covers\/(.+)\.jpg$/.exec(u)
+    if (!m) return <img src={u} {...img} />
+    return (
+      <picture>
+        <source type="image/webp" srcSet={`/covers/${m[1]}-800.webp 800w, /covers/${m[1]}-1600.webp 1600w`} sizes={sizes} />
+        <img src={u} width="1600" height="1200" {...img} />
+      </picture>
+    )
+  }
   return (
     <div className={`bg-gradient-to-br ${tone[p.product_type] || tone.ebook} text-white p-5 flex flex-col justify-between w-full h-full`}>
       <span className="text-xs uppercase tracking-widest opacity-80">{p.product_type}</span>

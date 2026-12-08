@@ -17,11 +17,26 @@ const Field = ({ label, hint, children }) => <label className="block"><span clas
 const Head = ({ title, sub, children }) => <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>{sub && <p className="text-sm opacity-60">{sub}</p>}</div>{children}</div>
 const Empty = ({ icon: I, text }) => <div className="grid place-items-center gap-2 p-10 text-center opacity-60"><I size={32} /><p>{text}</p></div>
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+// Uploaded files get unique names, so browsers can cache them for a year.
 const up = async (bucket, file) => {
   const path = `${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`
-  const { error } = await supabase.storage.from(bucket).upload(path, file)
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { cacheControl: '31536000' })
   if (error) throw error
   return path
+}
+// Cover photos: resize to at most 1600px and save as WebP before upload, so a 2 MB PNG becomes ~100 KB.
+// Keeps the original if the browser can't convert it or the result isn't smaller.
+const shrink = async (file, max = 1600) => {
+  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return file
+  try {
+    const bmp = await createImageBitmap(file)
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+    const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.82))
+    if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file
+    return new File([blob], file.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' })
+  } catch { return file }
 }
 const Center = ({ children }) => <div className="mx-auto max-w-sm px-5 py-24 text-center">{children}</div>
 
@@ -152,7 +167,7 @@ function ProductForm({ p, done }) {
     try {
       if (f.status === 'published' && !pdf && !curPdf) throw new Error('Upload the book file before publishing.')
       const row = { title: f.title, slug: f.slug || slugify(f.title), subtitle: f.subtitle || null, description: f.description || null, product_type: f.product_type, price_kobo: Math.round(Number(price) * 100), compare_at_price_kobo: cmp ? Math.round(Number(cmp) * 100) : null, price_usd_cents: usd === '' ? null : Math.round(Number(usd) * 100), compare_at_price_usd_cents: cmpUsd === '' ? null : Math.round(Number(cmpUsd) * 100), status: f.status, is_featured: f.is_featured, cover_image_url: f.cover_image_url || null, updated_at: new Date().toISOString(), ...(hasDelivery ? { delivery: f.delivery || 'download' } : {}) }
-      if (cover) row.cover_image_url = supabase.storage.from('covers').getPublicUrl(await up('covers', cover)).data.publicUrl
+      if (cover) row.cover_image_url = supabase.storage.from('covers').getPublicUrl(await up('covers', await shrink(cover))).data.publicUrl
       const { data, error } = await (p ? supabase.from('products').update(row).eq('id', p.id) : supabase.from('products').insert(row)).select().single()
       if (error) throw error
       if (pdf) {
@@ -228,7 +243,7 @@ function Products() {
         {!list && <p className="p-6">Loading…</p>}{shown?.length === 0 && <Empty icon={Package} text="No products found." />}
         {shown?.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
-            <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg"><Cover p={p} /></div>
+            <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg"><Cover p={p} sizes="64px" /></div>
             <div className="min-w-0 flex-1 basis-40"><p className="font-semibold leading-snug">{p.title}</p><p className="text-sm opacity-60">{p.product_type} · {naira(p.price_kobo)}{p.price_usd_cents != null && ` · $${p.price_usd_cents / 100}`}</p></div>
             <Badge s={p.status} />
             <div className="flex gap-2">

@@ -19,7 +19,7 @@ function Header() {
     <header className="sticky top-0 z-30 border-b border-black/10 bg-cream/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <Link to="/" className="flex min-h-11 items-center gap-3" aria-label={`${s.site_name}, home`}>
-          <img src="/logo.jpg" alt="" className="h-11 w-11 rounded-full" />
+          <picture><source type="image/webp" srcSet="/logo-128.webp" /><img src="/logo-128.jpg" alt="" width="44" height="44" decoding="async" className="h-11 w-11 rounded-full" /></picture>
           <span className="hidden font-serif text-xl font-semibold sm:inline">{s.site_name}</span>
         </Link>
         <nav aria-label="Main" className="hidden gap-8 md:flex">{links0.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} className={cls}>{l}</NavLink>)}</nav>
@@ -62,7 +62,7 @@ function CartDrawer() {
               {!items.length && <div className="py-10 text-center"><p className="opacity-70">Your cart is empty.</p><Link to="/shop" onClick={() => setOpen(false)} className={`${primary} mt-5`}>Browse the shop</Link></div>}
               {items.map((i) => (
                 <div key={i.id} className="flex items-center gap-4">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"><Cover p={i} /></div>
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg"><Cover p={i} sizes="64px" /></div>
                   <div className="flex-1"><p className="font-medium leading-tight">{i.title}</p><p className="opacity-80">{fmt(i)}</p></div>
                   <button onClick={() => remove(i.id)} aria-label={`Remove ${i.title}`} className="grid h-11 w-11 place-items-center rounded-full text-accent hover:bg-red-50"><Trash2 size={18} /></button>
                 </div>

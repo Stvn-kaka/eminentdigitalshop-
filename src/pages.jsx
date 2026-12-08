@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown, MousePointerClick, CreditCard, X, BookOpen } from 'lucide-react'
@@ -101,17 +101,25 @@ const heroBtn = 'inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-se
 function Hero() {
   const { s } = useSite()
   const reduce = useReducedMotion()
-  const [vid, setVid] = useState(() => !(typeof navigator !== 'undefined' && navigator.connection?.saveData))
+  // Background video is decoration: start it only after the page has loaded, and skip it on data-saver or 2G/3G.
+  const [vid, setVid] = useState(false)
+  useEffect(() => {
+    const c = typeof navigator !== 'undefined' && navigator.connection
+    if (c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ''))) return
+    const go = () => setTimeout(() => setVid(true), 600)
+    if (document.readyState === 'complete') { go(); return }
+    window.addEventListener('load', go, { once: true }); return () => window.removeEventListener('load', go)
+  }, [])
   const words = (s.hero_headline || '').split(' ')
   return (
     <section className="relative isolate flex min-h-[88vh] items-center overflow-hidden bg-brand-dark text-white">
       <div className="hero-bg absolute inset-0 -z-30" />
-      {vid && !reduce && <video className="absolute inset-0 -z-20 h-full w-full object-cover" src={s.hero_video_url} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" onError={() => setVid(false)} />}
+      {vid && !reduce && <video className="absolute inset-0 -z-20 h-full w-full object-cover" src={s.hero_video_url} autoPlay muted loop playsInline preload="auto" aria-hidden="true" onError={() => setVid(false)} />}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/55 via-brand-dark/60 to-brand-dark/90" />
       {!reduce && [['-left-20 top-10 h-72 w-72 bg-accent/25', 24], ['-right-24 bottom-0 h-96 w-96 bg-green-400/20', -28]].map(([c, d], i) => <motion.div key={i} className={`absolute -z-10 rounded-full blur-3xl ${c}`} animate={{ y: [0, d, 0], x: [0, d / 2, 0] }} transition={{ duration: 9 + i * 3, repeat: Infinity, ease: 'easeInOut' }} />)}
       <div className={`${wrap} py-24 text-center`}>
         <motion.span initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="inline-block rounded-full bg-accent px-3 py-1 text-xs font-semibold">Instant downloads · Secure checkout</motion.span>
-        <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(2.4rem,8vw,5rem)] font-bold leading-[1.05]">{words.map((w, i) => <motion.span key={i} className="mr-[0.25em] inline-block" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.08, duration: 0.6 }}>{w}</motion.span>)}</h1>
+        <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(2.4rem,8vw,5rem)] font-bold leading-[1.05]">{words.map((w, i) => <motion.span key={i} className="mr-[0.25em] inline-block" initial={{ y: 18 }} animate={{ y: 0 }} transition={{ delay: i * 0.05, duration: 0.5 }}>{w}</motion.span>)}</h1>
         <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }} className="mx-auto mt-6 max-w-2xl text-lg text-white/85 sm:text-xl">{s.hero_subtext}</motion.p>
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85 }} className="mt-8 flex flex-wrap justify-center gap-3">
           <Link to="/shop" className={`${heroBtn} bg-accent text-white shadow-lg hover:bg-red-600`}>Explore the shop <ArrowRight size={18} /></Link>
@@ -251,7 +259,7 @@ export function Product() {
     <div className={`${wrap} py-8 md:py-12`}>
       <Link to="/shop" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline">← Back to shop</Link>
       <div className="mt-4 grid gap-10 md:grid-cols-2">
-        <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="aspect-square overflow-hidden rounded-3xl bg-black/5 shadow-xl"><Cover p={p} /></motion.div>
+        <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="aspect-square overflow-hidden rounded-3xl bg-black/5 shadow-xl"><Cover p={p} eager sizes="(min-width: 1024px) 560px, 100vw" /></motion.div>
         <div className="flex flex-col gap-5">
           <span className="w-fit rounded-full bg-accent px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">{typeName[p.product_type] || p.product_type}</span>
           <h1 className="text-4xl font-bold leading-tight md:text-5xl">{p.title}</h1>
