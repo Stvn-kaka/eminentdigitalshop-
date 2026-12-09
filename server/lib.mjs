@@ -50,3 +50,26 @@ export async function adminFrom(req, sb) {
   const { data: r } = await sb.from('user_roles').select('role').eq('user_id', data.user.id).eq('role', 'admin').maybeSingle()
   return r ? data.user : null
 }
+
+// Ask Flutterwave about an order's payment. Uses the transaction id when we have it,
+// otherwise looks it up by our own reference (works even if the buyer never came back to the site).
+// If it's a confirmed, correct payment, the order is fulfilled. Returns 'paid', 'failed' or 'pending'.
+export async function settle(sb, order, ref, tid) {
+  const key = (process.env.FLW_SECRET_KEY || '').trim()
+  if (!key) return 'pending'
+  const url = tid ? `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(tid)}/verify`
+    : `https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=${encodeURIComponent(ref)}`
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${key}` } }).catch(() => null)
+  if (!r) return 'pending'
+  const body = await r.json().catch(() => ({})), d = body?.data
+  const want = { ref, currency: order.currency || 'NGN', amount: order.total_kobo / 100 }
+  if (d?.status === 'successful' && d.tx_ref === ref && d.currency === want.currency && d.amount >= want.amount) {
+    await fulfill(sb, order.id, { channel: d.payment_type, raw: d })
+    return 'paid'
+  }
+  if (r.status === 404 || (!d && /no transaction/i.test(body?.message || ''))) return 'pending' // buyer hasn't paid yet
+  const detail = { http: r.status, message: body?.message, status: d?.status, reason: d?.processor_response, type: d?.payment_type, tx_ref: d?.tx_ref, currency: d?.currency, amount: d?.amount, want }
+  const failed = d?.status === 'failed' && d.tx_ref === ref
+  await sb.from('payments').update({ ...(failed ? { status: 'failed' } : {}), raw: { stage: tid ? 'verify' : 'lookup', detail, at: new Date().toISOString() } }).eq('order_id', order.id)
+  return failed ? 'failed' : 'pending'
+}
