@@ -3,20 +3,28 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, XCircle, Loader2, Download, Mail, BookOpen } from 'lucide-react'
 import { useCart } from './lib/cart'
 import { primary, ghost } from './ui'
-const call = (fn, qs) => fetch(`/api/${fn}?${qs}`).then((r) => r.json())
+// Every request gives up after 15s, so a bad mobile connection can never leave a page spinning forever.
+const call = (fn, qs) => {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000)
+  return fetch(`/api/${fn}?${qs}`, { signal: c.signal, cache: 'no-store' }).then((r) => r.json()).finally(() => clearTimeout(t))
+}
 const box = 'mx-auto max-w-xl px-5 py-20 text-center'
 export function Success() {
   const [sp] = useSearchParams()
   const { clear } = useCart()
   const [d, setD] = useState(null)
   useEffect(() => {
-    if (sp.get('status') === 'cancelled') { setD({ status: 'cancelled' }); return }
+    // Check with the server a few times (about 45s at most), then always show a clear answer.
     let n = 0, stop = false
+    const until = Date.now() + 45000
     const go = async () => {
-      const r = await call('verify', sp.toString()).catch(() => ({ status: 'error' }))
+      const r = await call('verify', sp.toString()).catch(() => ({ status: 'retry' }))
       if (stop) return
-      if (r.status === 'paid') { clear(); setD(r) } else if (r.status === 'pending' && n++ < 10) setTimeout(go, 3000)
-      else setD({ status: r.status === 'pending' ? 'unconfirmed' : 'failed' })
+      if (r.status === 'paid') { clear(); setD(r); return }
+      if (r.status === 'failed' || r.status === 'cancelled') { setD(r); return }
+      if (r.status === 'not_found') { setD({ status: 'failed' }); return }
+      if (Date.now() < until && n++ < 12) setTimeout(go, 3000)
+      else setD({ status: 'unconfirmed' })
     }
     go()
     return () => { stop = true }
@@ -25,8 +33,13 @@ export function Success() {
   if (d.status !== 'paid') return (
     <div className={box}>
       <XCircle className="mx-auto text-accent" size={48} aria-hidden="true" />
-      <h1 className="mt-4 text-3xl font-bold">{d.status === 'cancelled' ? 'Payment cancelled' : d.status === 'unconfirmed' ? "We couldn't confirm your payment yet" : 'Payment not completed'}</h1>
-      <p className="mt-3 opacity-75">{d.status === 'unconfirmed' ? 'If money left your account, your download link will arrive by email shortly. If it does not arrive within 30 minutes, contact us with the email you used and we will sort it out.' : 'Nothing was bought, and your cart is still saved. If money left your account, contact us and we will sort it out.'}</p>
+      <h1 className="mt-4 text-3xl font-bold">{d.status === 'cancelled' ? 'Payment cancelled' : d.status === 'unconfirmed' ? "We couldn't confirm your payment yet" : "Your payment didn't go through"}</h1>
+      <p className="mt-3 opacity-75">{d.status === 'unconfirmed'
+        ? 'If money left your account, your download link will arrive by email shortly. If it does not arrive within 30 minutes, contact us with the email you used and we will sort it out.'
+        : d.status === 'failed'
+          ? 'Your bank or card provider declined it, so nothing was bought. Your cart is still saved. Try again, or use another card, bank transfer or USSD on the payment page.'
+          : 'Nothing was bought, and your cart is still saved.'}</p>
+      {d.status !== 'unconfirmed' && <p className="mt-2 text-sm opacity-60">If money left your account anyway, contact us and we will sort it out.</p>}
       <div className="mt-6 flex flex-wrap justify-center gap-3"><Link to="/checkout" className={primary}>Try again</Link><Link to="/contact" className={ghost}>Contact us</Link></div>
     </div>
   )
