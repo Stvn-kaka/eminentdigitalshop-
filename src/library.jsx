@@ -21,18 +21,38 @@ function useInstall() {
 }
 
 function SignIn() {
-  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState('')
+  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState('')
+  const clean = () => email.trim().toLowerCase()
   async function go(e) {
     e.preventDefault(); setSt('sending'); setErr('')
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { emailRedirectTo: `${location.origin}/library`, shouldCreateUser: true } })
-    if (error) { setErr(/rate|seconds/i.test(error.message) ? 'Please wait a minute before asking for another link.' : 'We could not send the link. Check the email and try again.'); setSt('') } else setSt('sent')
+    // Our own branded email first; falls back to Supabase's email only if ours isn't set up.
+    const r = await fetch('/api/signin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: clean() }) })
+      .then((x) => x.json()).catch(() => ({ error: 'network' }))
+    if (r.ok) { setSt('sent'); return }
+    if (r.error === 'email_not_configured') {
+      const { error } = await supabase.auth.signInWithOtp({ email: clean(), options: { emailRedirectTo: `${location.origin}/library`, shouldCreateUser: true } })
+      if (!error) { setSt('sent'); return }
+    }
+    setErr(r.error === 'network' ? 'Check your internet connection and try again.' : 'We could not send the link. Check the email and try again.'); setSt('')
   }
-  if (st === 'sent') return (
+  async function useCode(e) {
+    e.preventDefault(); setErr(''); setSt('checking')
+    const { error } = await supabase.auth.verifyOtp({ email: clean(), token: code.trim(), type: 'email' })
+    if (error) { setErr('That code is wrong or has expired. Ask for a new link.'); setSt('sent') }
+  }
+  if (st === 'sent' || st === 'checking') return (
     <div className="mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-8 text-center">
       <Mail className="mx-auto text-brand" size={40} aria-hidden="true" />
       <h2 className="mt-4 text-2xl font-bold">Check your email</h2>
-      <p className="mt-2 opacity-80">We sent a sign-in link to <b>{email}</b>. Open it on this device to see your books. Can't find it? Check spam or promotions.</p>
-      <button onClick={() => setSt('')} className="mt-5 min-h-11 font-semibold text-brand underline-offset-4 hover:underline">Use a different email</button>
+      <p className="mt-2 opacity-80">If <b>{email}</b> has bought from us, a sign-in link and a 6-digit code are on their way. Can't find it? Check spam or promotions.</p>
+      <form onSubmit={useCode} className="mt-5 text-left">
+        <label className="block text-sm font-semibold">Or type the 6-digit code
+          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="mt-1 min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-center text-xl tracking-[0.4em]" />
+        </label>
+        {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
+        <button disabled={code.length < 6 || st === 'checking'} className={`${primary} mt-3 w-full disabled:opacity-60`}>{st === 'checking' ? 'Checking…' : 'Open my library'}</button>
+      </form>
+      <button onClick={() => { setSt(''); setCode(''); setErr('') }} className="mt-4 min-h-11 font-semibold text-brand underline-offset-4 hover:underline">Use a different email</button>
     </div>
   )
   return (
@@ -70,6 +90,16 @@ export function Library() {
   const session = useSession()
   const [books, setBooks] = useState(null), [err, setErr] = useState('')
   const { can, install } = useInstall()
+  const [linkErr, setLinkErr] = useState('')
+  // Coming from our sign-in email: finish signing in, then tidy the address bar.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search), th = q.get('token_hash')
+    if (!th || !supabase) return
+    supabase.auth.verifyOtp({ token_hash: th, type: 'email' }).then(({ error }) => {
+      if (error) setLinkErr('That sign-in link has expired or was already used. Ask for a new one below.')
+      history.replaceState(null, '', '/library')
+    })
+  }, [])
   useEffect(() => {
     if (!session) return
     supabase.rpc('my_library').then(({ data, error }) => {
@@ -89,7 +119,7 @@ export function Library() {
       </div>
       <div className="mt-10">
         {session === undefined && <Loader2 className="mx-auto animate-spin text-brand" size={36} aria-label="Loading" />}
-        {session === null && <SignIn />}
+        {session === null && <>{linkErr && <p className="mx-auto mb-4 max-w-md rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{linkErr}</p>}<SignIn /></>}
         {session && books === null && <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((i) => <div key={i} className="h-80 animate-pulse rounded-2xl bg-black/5" />)}</div>}
         {session && err && <p className="rounded-2xl bg-amber-50 p-5" role="status">{err}</p>}
         {session && books?.length === 0 && !err && (

@@ -13,5 +13,6 @@ export default async (req) => {
     const ref = o.payments?.[0]?.reference
     if (ref) out[ref] = await settle(sb, o, ref, null)
   }
-  return json({ checked: Object.keys(out).length, paid: Object.values(out).filter((x) => x === 'paid').length })
+  const from = process.env.EMAIL_FROM || ''
+  return json({ checked: Object.keys(out).length, paid: Object.values(out).filter((x) => x === 'paid').length, email: { resend: !!process.env.RESEND_API_KEY, from_domain: (from.match(/@([^>\s]+)/) || [])[1] || 'resend.dev (default)' } })
 }
