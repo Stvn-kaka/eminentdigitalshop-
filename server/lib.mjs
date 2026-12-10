@@ -7,7 +7,8 @@ export const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s,
 export function fromAddress() {
   const raw = String(process.env.EMAIL_FROM || '').trim().replace(/^["'`\s]+|["'`\s]+$/g, '')
   const email = (raw.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [])[0] || 'orders@eminentdigitalshop.store'
-  const name = raw.replace(/<[^>]*>/g, '').replace(email, '').replace(/["'`<>]/g, '').trim() || 'Eminent Digital Shop'
+  // Keep only plain name characters; drop stray punctuation like a trailing full stop.
+  const name = raw.replace(/<[^>]*>/g, '').replace(email, '').replace(/[^\p{L}\p{N} &'-]/gu, ' ').replace(/\s+/g, ' ').trim() || 'Eminent Digital Shop'
   return `${name} <${email}>`
 }
 export async function sendEmail(to, subject, html) {
