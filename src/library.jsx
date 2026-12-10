@@ -33,7 +33,7 @@ export function SignIn({ compact = false }) {
       const { error } = await supabase.auth.signInWithOtp({ email: clean(), options: { emailRedirectTo: `${location.origin}/library`, shouldCreateUser: true } })
       if (!error) { setSt('sent'); return }
     }
-    setErr(r.error === 'network' ? 'Check your internet connection and try again.' : 'We could not send the link. Check the email and try again.'); setSt('')
+    setErr((r.error === 'network' ? 'Check your internet connection and try again.' : 'We could not send the link. Please try again in a minute.') + (r.detail ? `\n(${r.detail})` : '')); setSt('')
   }
   async function useCode(e) {
     e.preventDefault(); setErr(''); setSt('checking')
@@ -63,7 +63,7 @@ export function SignIn({ compact = false }) {
       <label className={`${compact ? '' : 'mt-5 '}block text-sm font-semibold`}>Email address
         <input required type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="mt-1 min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-base font-normal" />
       </label>
-      {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
+      {err && <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
       <button disabled={st === 'sending'} className={`${primary} mt-4 w-full disabled:opacity-60`}>{st === 'sending' ? 'Sending…' : 'Email me a sign-in link'}</button>
     </form>
   )
