@@ -116,7 +116,7 @@ export default function Reader() {
   const pct = pages ? Math.round((page / pages) * 100) : 0
   return (
     <div className="fixed inset-0 flex flex-col bg-[#f6f3ec] text-ink">
-      <header className="flex items-center gap-1 border-b border-black/10 bg-white/95 px-2 py-1 backdrop-blur">
+      <header className="flex items-center gap-1 border-b border-black/10 bg-white/95 px-2 pb-1 pt-[calc(0.25rem+env(safe-area-inset-top))] backdrop-blur">
         <Link to="/library" className={iconBtn} aria-label="Back to my library"><ArrowLeft size={20} /></Link>
         <div className="min-w-0 flex-1"><p className="truncate font-serif text-base font-semibold leading-tight sm:text-lg">{meta?.title || 'Opening…'}</p>{multi && <p className="truncate text-xs opacity-75">{meta.files[file]}</p>}</div>
         {multi && <button className={iconBtn} onClick={() => setPanel('books')} aria-label="Books in this bundle"><Library size={20} /></button>}

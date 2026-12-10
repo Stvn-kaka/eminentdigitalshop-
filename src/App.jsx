@@ -15,6 +15,7 @@ const retry = (load) => () => load().catch((e) => {
 })
 const Admin = lazy(retry(() => import('./admin')))
 const Reader = lazy(retry(() => import('./reader')))
+const Course = lazy(retry(() => import('./course')))
 const pick = (load, name) => lazy(retry(() => load().then((m) => ({ default: m[name] }))))
 const p2 = () => import('./pages2')
 const About = pick(p2, 'About'), Faq = pick(p2, 'Faq'), Contact = pick(p2, 'Contact'), Legal = pick(p2, 'Legal'), Unsubscribe = pick(p2, 'Unsubscribe')
@@ -40,6 +41,7 @@ export default function App() {
       <Routes>
         <Route path="admin/*" element={<S full><Admin /></S>} />
         <Route path="read/:slug" element={<S full><Reader /></S>} />
+        <Route path="learn/:slug" element={<S full><Course /></S>} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="shop" element={<Shop />} />

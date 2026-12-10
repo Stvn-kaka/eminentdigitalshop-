@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2 } from 'lucide-react'
+import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/auth'
 import { Cover, primary, ghost } from './ui'
@@ -20,7 +20,7 @@ function useInstall() {
   return { can: !!ev && !done && !standalone, install: async () => { ev?.prompt(); await ev?.userChoice; setEv(null) } }
 }
 
-function SignIn() {
+export function SignIn({ compact = false }) {
   const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState('')
   const clean = () => email.trim().toLowerCase()
   async function go(e) {
@@ -40,8 +40,9 @@ function SignIn() {
     const { error } = await supabase.auth.verifyOtp({ email: clean(), token: code.trim(), type: 'email' })
     if (error) { setErr('That code is wrong or has expired. Ask for a new link.'); setSt('sent') }
   }
+  const box = compact ? 'text-center' : 'mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-6 text-center sm:p-8'
   if (st === 'sent' || st === 'checking') return (
-    <div className="mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-8 text-center">
+    <div className={box}>
       <Mail className="mx-auto text-brand" size={40} aria-hidden="true" />
       <h2 className="mt-4 text-2xl font-bold">Check your email</h2>
       <p className="mt-2 opacity-80">If <b>{email}</b> has bought from us, a sign-in link and a 6-digit code are on their way. Can't find it? Check spam or promotions.</p>
@@ -56,10 +57,10 @@ function SignIn() {
     </div>
   )
   return (
-    <form onSubmit={go} className="mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-8">
-      <h2 className="text-2xl font-bold">Sign in to your library</h2>
-      <p className="mt-2 opacity-80">Use the email you bought with. We'll send you a one-tap sign-in link. No password needed.</p>
-      <label className="mt-5 block text-sm font-semibold">Email address
+    <form onSubmit={go} className={compact ? '' : 'mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-6 sm:p-8'}>
+      {!compact && <><h2 className="text-2xl font-bold">Sign in to your library</h2>
+      <p className="mt-2 opacity-80">Use the email you bought with. We'll send you a one-tap sign-in link. No password needed.</p></>}
+      <label className={`${compact ? '' : 'mt-5 '}block text-sm font-semibold`}>Email address
         <input required type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="mt-1 min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-base font-normal" />
       </label>
       {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
@@ -69,6 +70,7 @@ function SignIn() {
 }
 
 function Book({ b }) {
+  const course = b.delivery === 'course'
   const read = b.delivery === 'reader' || b.delivery === 'both'
   const pct = b.pages ? Math.min(100, Math.round((b.page / b.pages) * 100)) : 0
   return (
@@ -78,6 +80,7 @@ function Book({ b }) {
         <h3 className="font-serif text-xl leading-snug">{b.title}</h3>
         {read && <div><div className="h-2 overflow-hidden rounded-full bg-black/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Reading progress"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div><p className="mt-1 text-sm opacity-75">{pct ? `${pct}% read · page ${b.page} of ${b.pages}` : 'Not started yet'}</p></div>}
         <div className="mt-auto flex flex-wrap gap-2">
+          {course && <Link to={`/learn/${b.slug}`} className={`${primary} flex-1`}><PlayCircle size={18} aria-hidden="true" /> Watch course</Link>}
           {read && <Link to={`/read/${b.slug}`} className={`${primary} flex-1`}><BookOpen size={18} aria-hidden="true" /> {pct ? 'Continue reading' : 'Start reading'}</Link>}
           {b.download_token && <Link to={`/download/${b.download_token}`} className={read ? ghost : `${primary} flex-1`}><Download size={18} aria-hidden="true" /> Download</Link>}
         </div>

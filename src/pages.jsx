@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown, MousePointerClick, CreditCard, X, BookOpen } from 'lucide-react'
+import { ArrowRight, Download, ShieldCheck, Zap, Search, ShoppingBag, Check, ChevronDown, MousePointerClick, CreditCard, X, BookOpen, PlayCircle, Lock } from 'lucide-react'
 import { useProducts, useSales, isNew, savePct, byBest, sorters } from './lib/data'
 import { useMoney } from './lib/money'
 import { useRows, useSite } from './lib/site'
@@ -9,6 +9,7 @@ import { useCart } from './lib/cart'
 import { Newsletter } from './Layout'
 import { Cover, Reveal, primary, ghost } from './ui'
 import { CategoryCards } from './categories'
+import { supabase } from './lib/supabase'
 
 const types = [['ebook', 'Books'], ['template', 'Templates'], ['guide', 'Guides'], ['course', 'Courses']]
 const Skeleton = () => <div className="h-80 animate-pulse rounded-2xl bg-black/5" />
@@ -237,11 +238,44 @@ export function Shop() {
 }
 
 const typeName = { ebook: 'Book', template: 'Template', guide: 'Guide', course: 'Course' }
-const perksFor = (d) => d === 'reader'
+const perksFor = (d) => d === 'course'
+  ? [[PlayCircle, 'Watch in your online library, on any device'], [Zap, 'Learn at your own pace, picks up where you stopped'], [Check, 'Pay once, keep forever']]
+  : d === 'reader'
   ? [[BookOpen, 'Read instantly in your online library'], [Zap, 'On phone, tablet or computer, picks up where you stopped'], [Check, 'Pay once, keep forever']]
   : d === 'both'
     ? [[BookOpen, 'Read online in your library, or download the PDF'], [Zap, 'On phone, tablet or computer'], [Check, 'Pay once, keep forever']]
     : [[Download, 'Instant download after payment'], [Zap, 'Read on phone, tablet or computer'], [Check, 'Pay once, keep forever']]
+
+// Course curriculum on the product page: module and lesson titles with lengths. Free previews can be watched straight away.
+function Outline({ slug }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => { supabase?.rpc('course_outline', { p_slug: slug }).then(({ data }) => setRows(data || [])) }, [slug])
+  if (!rows?.length) return null
+  const total = rows.reduce((t, r) => t + (r.duration_min || 0), 0)
+  const groups = []
+  for (const r of rows) { const k = r.module || ''; if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, items: [] }); groups[groups.length - 1].items.push(r) }
+  const len = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m} min`)
+  return (
+    <div>
+      <h2 className="text-2xl font-bold">What's inside</h2>
+      <p className="mt-1 opacity-75">{rows.length} lesson{rows.length === 1 ? '' : 's'}{groups.filter((g) => g.k).length > 1 ? ` in ${groups.length} modules` : ''}{total ? ` · ${len(total)} of video` : ''}</p>
+      <div className="mt-3 overflow-hidden rounded-2xl border border-black/10 bg-white">
+        {groups.map((g, i) => (
+          <div key={i}>
+            {g.k && <p className="bg-black/[0.03] px-4 py-2 text-xs font-semibold uppercase tracking-wide opacity-70">{g.k}</p>}
+            <ul className="divide-y divide-black/5">{g.items.map((l) => (
+              <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+                {l.is_preview ? <PlayCircle size={18} className="shrink-0 text-brand" aria-hidden="true" /> : <Lock size={16} className="shrink-0 opacity-40" aria-hidden="true" />}
+                <span className="min-w-0 flex-1 text-sm leading-snug">{l.title}</span>
+                {l.is_preview ? <Link to={`/learn/${slug}?l=${l.id}`} className="shrink-0 text-sm font-semibold text-brand underline-offset-4 hover:underline">Watch free</Link> : l.duration_min ? <span className="shrink-0 text-xs opacity-60">{len(l.duration_min)}</span> : null}
+              </li>
+            ))}</ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export function Product() {
   const { slug } = useParams()
@@ -262,7 +296,7 @@ export function Product() {
         <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="aspect-square overflow-hidden rounded-3xl bg-black/5 shadow-xl"><Cover p={p} eager sizes="(min-width: 1024px) 560px, 100vw" /></motion.div>
         <div className="flex flex-col gap-5">
           <span className="w-fit rounded-full bg-accent px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">{typeName[p.product_type] || p.product_type}</span>
-          <h1 className="text-4xl font-bold leading-tight md:text-5xl">{p.title}</h1>
+          <h1 className="break-words text-3xl font-bold leading-tight sm:text-4xl md:text-5xl">{p.title}</h1>
           {p.subtitle && <p className="text-xl text-brand">{p.subtitle}</p>}
           <div className="rounded-2xl border border-black/10 bg-white p-5">
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -275,12 +309,14 @@ export function Product() {
               <button className={`${primary} flex-1 whitespace-nowrap`} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>{free ? 'Get it free' : `Buy now · ${fmt(p)}`}</button>
               <button className={ghost} onClick={() => add(p)} disabled={inCart}>{inCart ? <><Check size={16} /> In your cart</> : 'Add to cart'}</button>
             </div>
-            <p className="mt-4 flex items-start gap-2 opacity-80"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Secure payment with Flutterwave (card, bank transfer or USSD). {p.delivery === 'reader' ? 'Right after you pay, the book is waiting in your library.' : 'Your download opens right after you pay, and we email you the link.'}</p>
+            <p className="mt-4 flex items-start gap-2 opacity-80"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Secure payment with Flutterwave (card, bank transfer or USSD). {p.delivery === 'course' ? 'Right after you pay, the course is waiting in your library.' : p.delivery === 'reader' ? 'Right after you pay, the book is waiting in your library.' : 'Your download opens right after you pay, and we email you the link.'}</p>
           </div>
-          {p.description && <div className="pb-24 md:pb-0"><h2 className="mb-2 text-2xl font-bold">About this {(typeName[p.product_type] || 'product').toLowerCase()}</h2><p className="max-w-prose whitespace-pre-line leading-relaxed opacity-85">{p.description}</p></div>}
+          {p.description && <div><h2 className="mb-2 text-2xl font-bold">About this {(typeName[p.product_type] || 'product').toLowerCase()}</h2><p className="max-w-prose whitespace-pre-line break-words leading-relaxed opacity-85">{p.description}</p></div>}
+          {p.product_type === 'course' && <Outline slug={p.slug} />}
+          <div className="h-20 md:hidden" aria-hidden="true" />
         </div>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-md items-center gap-3">
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.title}</p><p className="font-semibold">{fmt(p)}</p></div>
           <button className={`${primary} shrink-0 px-5`} onClick={() => { if (!inCart) add(p); nav('/checkout') }}>{free ? 'Get it free' : 'Buy now'}</button>

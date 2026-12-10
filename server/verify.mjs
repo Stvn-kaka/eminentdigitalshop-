@@ -17,6 +17,6 @@ export default async (req) => {
   const { data: rows } = await sb.from('order_items').select('product_id,title_snapshot,download_token').eq('order_id', o.id)
   const dm = await deliveryOf(sb, rows.map((i) => i.product_id))
   // Never hand out a download token for read-online-only products.
-  const items = rows.map((i) => ({ title_snapshot: i.title_snapshot, delivery: dm[i.product_id], download_token: dm[i.product_id] === 'reader' ? null : i.download_token, key: i.product_id }))
+  const items = rows.map((i) => ({ title_snapshot: i.title_snapshot, delivery: dm[i.product_id], download_token: ['reader', 'course'].includes(dm[i.product_id]) ? null : i.download_token, key: i.product_id }))
   return json({ status: 'paid', order_number: o.order_number, email: o.email, items })
 }

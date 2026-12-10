@@ -16,7 +16,7 @@ function Header() {
   const { s } = useSite()
   const cls = ({ isActive }) => `inline-flex min-h-11 items-center border-b-2 text-sm font-semibold transition ${isActive ? 'border-brand text-brand' : 'border-transparent opacity-70 hover:border-black/25 hover:opacity-100'}`
   return (
-    <header className="sticky top-0 z-30 border-b border-black/10 bg-cream/85 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-black/10 bg-cream/85 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <Link to="/" className="flex min-h-11 items-center gap-3" aria-label={`${s.site_name}, home`}>
           <picture><source type="image/webp" srcSet="/logo-128.webp" /><img src="/logo-128.jpg" alt="" width="44" height="44" decoding="async" className="h-11 w-11 rounded-full" /></picture>
@@ -53,7 +53,7 @@ function CartDrawer() {
       {open && (
         <>
           <motion.div className="fixed inset-0 z-40 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-          <motion.aside role="dialog" aria-modal="true" aria-labelledby="cart-h" className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'tween', duration: 0.3 }}>
+          <motion.aside role="dialog" aria-modal="true" aria-labelledby="cart-h" className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'tween', duration: 0.3 }}>
             <div className="flex items-center justify-between border-b border-black/10 p-5">
               <h2 id="cart-h" className="text-2xl font-semibold">Your cart</h2>
               <button ref={closeRef} onClick={() => setOpen(false)} aria-label="Close cart" className="grid h-11 w-11 place-items-center rounded-full hover:bg-black/5"><X /></button>

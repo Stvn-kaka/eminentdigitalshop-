@@ -3,12 +3,14 @@ export const db = () => createClient(process.env.SUPABASE_URL || process.env.VIT
 export const siteUrl = (req) => process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : req ? new URL(req.url).origin : '')
 export const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } })
 export async function sendEmail(to, subject, html) {
-  if (!process.env.RESEND_API_KEY) return
-  await fetch('https://api.resend.com/emails', {
+  if (!process.env.RESEND_API_KEY) return false
+  const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
     body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Eminent Digital Shop <onboarding@resend.dev>', to, subject, html }),
   })
+  if (!r.ok) console.error('[email]', r.status, (await r.text()).slice(0, 300))
+  return r.ok
 }
 // How each product is delivered: 'download', 'reader' (read online only) or 'both'.
 // Falls back to 'download' if the delivery column has not been added yet, so nothing breaks.
@@ -18,22 +20,29 @@ export async function deliveryOf(sb, ids) {
   if (!error) for (const r of data || []) m[r.id] = r.delivery || 'download'
   return m
 }
+// The "your order is ready" email. Also used by the admin's "Resend email" button.
+export async function orderEmail(sb, o) {
+  const { data: items } = await sb.from('order_items').select('product_id,title_snapshot,download_token').eq('order_id', o.id)
+  const site = siteUrl()
+  const dm = await deliveryOf(sb, (items || []).map((i) => i.product_id))
+  const list = (items || []).map((i) => {
+    const d = dm[i.product_id], links = []
+    if (d === 'course') links.push(`<a href="${site}/library">Watch the course in your library</a> (sign in with this email)`)
+    else {
+      if (d !== 'download') links.push(`<a href="${site}/library">Read in your library</a> (sign in with this email)`)
+      if (d !== 'reader') links.push(`<a href="${site}/download/${i.download_token}">Download</a>`)
+    }
+    return `<p><b>${i.title_snapshot}</b><br>${links.join(' &middot; ')}</p>`
+  }).join('')
+  return sendEmail(o.email, `Your order ${o.order_number} is ready`, emailShell(`<h2 style="color:#063a06">Thank you for your order!</h2>${list}<p>Keep this email: the links work any time.</p>`)).catch(() => false)
+}
 // Idempotent: only the first call for an order marks it paid and sends the email.
 export async function fulfill(sb, orderId, meta = {}) {
   const now = new Date().toISOString()
   const { data: o } = await sb.from('orders').update({ status: 'paid', paid_at: now }).eq('id', orderId).eq('status', 'pending').select().maybeSingle()
   await sb.from('payments').update({ status: 'success', paid_at: now, channel: meta.channel || null, raw: meta.raw || null }).eq('order_id', orderId)
   if (!o) return
-  const { data: items } = await sb.from('order_items').select('product_id,title_snapshot,download_token').eq('order_id', orderId)
-  const site = siteUrl()
-  const dm = await deliveryOf(sb, items.map((i) => i.product_id))
-  const list = items.map((i) => {
-    const d = dm[i.product_id], links = []
-    if (d !== 'download') links.push(`<a href="${site}/library">Read in your library</a> (sign in with this email)`)
-    if (d !== 'reader') links.push(`<a href="${site}/download/${i.download_token}">Download</a>`)
-    return `<p><b>${i.title_snapshot}</b><br>${links.join(' &middot; ')}</p>`
-  }).join('')
-  await sendEmail(o.email, `Your order ${o.order_number} is ready`, `<h2>Thank you for your order!</h2>${list}<p>Keep this email: the links work any time.</p>`).catch(() => {})
+  await orderEmail(sb, o)
 }
 
 // Signed unsubscribe links without storing tokens: HMAC of the email with a server-only secret.
