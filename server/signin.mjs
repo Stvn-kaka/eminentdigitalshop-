@@ -1,4 +1,4 @@
-import { db, json, siteUrl, emailShell } from './lib.mjs'
+import { db, json, siteUrl, emailShell, fromAddress } from './lib.mjs'
 // Library sign-in email, sent by us (not Supabase): branded, links to our own domain, plus a 6-digit code
 // for when the link opens in a different browser/app. Only sent to emails that have bought something.
 export default async (req) => { try { return await run(req) } catch (e) { console.error('[signin]', e); return json({ error: 'server', detail: `Server: ${e?.message || e}` }, 500) } }
@@ -25,7 +25,7 @@ async function run(req) {
     <p style="font-size:13px;color:#666;margin-top:24px">This link and code work once and expire in 1 hour. Didn't ask for this? You can ignore it.</p>`)
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Eminent Digital Shop <onboarding@resend.dev>', to: email, subject: 'Your sign-in link for My Library', html }),
+    body: JSON.stringify({ from: fromAddress(), to: email, subject: 'Your sign-in link for My Library', html }),
   })
   if (!r.ok) {
     const t = (await r.text()).slice(0, 300); console.error('[signin] resend', r.status, t)

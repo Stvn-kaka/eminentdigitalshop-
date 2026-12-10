@@ -2,12 +2,20 @@ import { createClient } from '@supabase/supabase-js'
 export const db = () => createClient(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 export const siteUrl = (req) => process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : req ? new URL(req.url).origin : '')
 export const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } })
+// Sender address for every email. Cleans up EMAIL_FROM as typed into Vercel (stray quotes, backticks,
+// spaces, a bare address or a name without <...>) and falls back to the shop's own address.
+export function fromAddress() {
+  const raw = String(process.env.EMAIL_FROM || '').trim().replace(/^["'`\s]+|["'`\s]+$/g, '')
+  const email = (raw.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [])[0] || 'orders@eminentdigitalshop.store'
+  const name = raw.replace(/<[^>]*>/g, '').replace(email, '').replace(/["'`<>]/g, '').trim() || 'Eminent Digital Shop'
+  return `${name} <${email}>`
+}
 export async function sendEmail(to, subject, html) {
   if (!process.env.RESEND_API_KEY) return false
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Eminent Digital Shop <onboarding@resend.dev>', to, subject, html }),
+    body: JSON.stringify({ from: fromAddress(), to, subject, html }),
   })
   if (!r.ok) console.error('[email]', r.status, (await r.text()).slice(0, 300))
   return r.ok

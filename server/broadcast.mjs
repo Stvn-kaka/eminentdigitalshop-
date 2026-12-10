@@ -1,4 +1,4 @@
-import { db, json, adminFrom, emailShell } from './lib.mjs'
+import { db, json, adminFrom, emailShell, fromAddress } from './lib.mjs'
 // Admin-only: email every newsletter subscriber (sent in batches through Resend).
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
@@ -11,7 +11,7 @@ export default async (req) => {
   let list
   if (test) list = [test]
   else { const { data } = await sb.from('newsletter_subscribers').select('email'); list = (data || []).map((r) => r.email) }
-  const from = process.env.EMAIL_FROM || 'Eminent Digital Shop <onboarding@resend.dev>'
+  const from = fromAddress()
   let sent = 0, failed = 0
   for (let i = 0; i < list.length; i += 100) {
     const batch = list.slice(i, i + 100).map((to) => ({ from, to, subject, html: emailShell(html, to) }))
