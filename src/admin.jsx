@@ -183,7 +183,7 @@ function useAdminApp() {
     title?.setAttribute('content', 'Shop Admin')
     // iPhone takes the home-screen icon from this tag, so the admin keeps its own icon, not My Library's.
     const touch = document.querySelector('link[rel="apple-touch-icon"]'), prevI = touch?.getAttribute('href')
-    touch?.setAttribute('href', '/app-icon-180.png')
+    touch?.setAttribute('href', '/brand/admin-icon-180.png')
     const on = (e) => { e.preventDefault(); setEv(e) }
     window.addEventListener('beforeinstallprompt', on)
     return () => { window.removeEventListener('beforeinstallprompt', on); prev && link?.setAttribute('href', prev); prevT && title?.setAttribute('content', prevT); prevI && touch?.setAttribute('href', prevI) }
@@ -610,7 +610,7 @@ export default function Admin() {
   return (
     <div className="min-h-dvh overflow-x-clip bg-cream md:grid md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto border-r border-black/10 bg-white p-4 md:flex">
-        <div className="mb-4 flex items-center gap-3 px-2"><img src="/app-icon-192.png" alt="" className="h-10 w-10 rounded-xl" /><p className="font-serif text-base font-semibold leading-tight">Eminent Digital Shop<span className="block font-sans text-xs font-normal opacity-60">Admin</span></p></div>
+        <div className="mb-4 flex items-center gap-3 px-2"><img src="/brand/admin-icon-192.png" alt="" className="h-10 w-10 rounded-xl" /><p className="font-serif text-base font-semibold leading-tight">Eminent Digital Shop<span className="block font-sans text-xs font-normal opacity-60">Admin</span></p></div>
         {nav.map(([k, I, l]) => <button key={k} onClick={() => go(k)} className={item(tab === k)} aria-current={tab === k ? 'page' : undefined}><I size={18} /> {l}</button>)}
         <div className="mt-auto space-y-1 pt-4">
           {install && <button onClick={install} className={item(false)}><Smartphone size={18} /> Install admin app</button>}
@@ -620,7 +620,7 @@ export default function Admin() {
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-3 border-b border-black/10 bg-white/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-          <img src="/app-icon-192.png" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
+          <img src="/brand/admin-icon-192.png" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
           <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{titles[tab]}</h1>
           <a href="/" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-black/5" aria-label="View shop"><ExternalLink size={20} /></a>
         </header>

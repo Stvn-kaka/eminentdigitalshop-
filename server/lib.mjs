@@ -35,15 +35,12 @@ export async function orderEmail(sb, o) {
   const site = siteUrl()
   const dm = await deliveryOf(sb, (items || []).map((i) => i.product_id))
   const list = (items || []).map((i) => {
-    const d = dm[i.product_id], links = []
-    if (d === 'course') links.push(`<a href="${site}/library">Watch the course in your library</a> (sign in with this email)`)
-    else {
-      if (d !== 'download') links.push(`<a href="${site}/library">Read in your library</a> (sign in with this email)`)
-      if (d !== 'reader') links.push(`<a href="${site}/download/${i.download_token}">Download</a>`)
-    }
-    return `<p><b>${i.title_snapshot}</b><br>${links.join(' &middot; ')}</p>`
+    const d = dm[i.product_id]
+    const btns = d === 'course' ? [emailButton(`${site}/library`, 'Watch the course')]
+      : [d !== 'download' && emailButton(`${site}/library`, 'Read in my library'), d !== 'reader' && emailButton(`${site}/download/${i.download_token}`, 'Download')].filter(Boolean)
+    return `<div style="border:1px solid #e3ebe2;border-radius:12px;padding:16px 18px;margin:14px 0"><p style="margin:0;font-weight:bold;font-size:17px">${i.title_snapshot}</p>${btns.join('')}</div>`
   }).join('')
-  return sendEmail(o.email, `Your order ${o.order_number} is ready`, emailShell(`<h2 style="color:#063a06">Thank you for your order!</h2>${list}<p>Keep this email: the links work any time.</p>`)).catch(() => false)
+  return sendEmail(o.email, `Your order ${o.order_number} is ready`, emailShell(`<h1 style="margin:0 0 6px;font-size:24px;color:#06520F">Thank you for your order!</h1><p style="margin:0;color:#4a5a49">Order ${o.order_number}</p>${list}<p style="font-size:14px;color:#4a5a49">To read or watch online, sign in to your library with <b>${o.email}</b>. Keep this email: the links work any time.</p>`)).catch(() => false)
 }
 // Idempotent: only the first call for an order marks it paid and sends the email.
 export async function fulfill(sb, orderId, meta = {}) {
@@ -58,7 +55,26 @@ export async function fulfill(sb, orderId, meta = {}) {
 import { createHmac } from 'node:crypto'
 export const unsubToken = (email) => createHmac('sha256', process.env.UNSUB_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'dev').update(String(email).toLowerCase()).digest('hex').slice(0, 32)
 export const unsubUrl = (email) => `${siteUrl()}/unsubscribe?e=${encodeURIComponent(String(email).toLowerCase())}&t=${unsubToken(email)}`
-export const emailShell = (body, email) => `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#10200f;line-height:1.6">${body}${email ? `<p style="margin-top:32px;font-size:12px;color:#666">You get this because you subscribed at ${siteUrl()}. <a href="${unsubUrl(email)}">Unsubscribe</a></p>` : ''}</div>`
+// Branded email layout (brand sheet: Eminent Green #06520F, Eminent Red #E60000, Deep Forest #022B09).
+// Tables + inline styles so it looks right in Gmail, Outlook and Apple Mail. Logo is a hosted PNG (email apps don't show SVG).
+export const EMAIL_GREEN = '#06520F'
+export const emailButton = (href, label) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0"><tr><td style="border-radius:999px;background:${EMAIL_GREEN}"><a href="${href}" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px">${label}</a></td></tr></table>`
+export const emailShell = (body, email) => {
+  const site = siteUrl()
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:#f3f6f2">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f6f2"><tr><td align="center" style="padding:24px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
+    <tr><td style="height:6px;background:${EMAIL_GREEN};font-size:0;line-height:0">&nbsp;</td></tr>
+    <tr><td align="left" style="padding:28px 32px 8px"><a href="${site}" style="text-decoration:none"><img src="${site}/brand/logo-email.png" width="200" height="42" alt="Eminent Digital Shop" style="display:block;border:0;width:200px;height:auto;max-width:100%"></a></td></tr>
+    <tr><td style="padding:8px 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#10200f">${body}</td></tr>
+    <tr><td style="padding:20px 32px;background:#022B09;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#cfe3cf">
+      <a href="${site}" style="color:#ffffff;font-weight:bold;text-decoration:none">eminentdigitalshop.store</a><br>Books, courses and templates to grow your money and business.
+      ${email ? `<br><br>You get this because you subscribed at ${site.replace(/^https?:\/\//, '')}. <a href="${unsubUrl(email)}" style="color:#ffffff">Unsubscribe</a>` : ''}
+    </td></tr>
+  </table>
+</td></tr></table></body></html>`
+}
 // Is this request from a signed-in admin? Returns the user or null.
 export async function adminFrom(req, sb) {
   const a = req.headers.get('authorization') || ''

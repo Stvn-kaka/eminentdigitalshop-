@@ -1,8 +1,8 @@
 @import "tailwindcss";
 @theme {
-  --color-brand: #0b4d0b;
-  --color-brand-dark: #063a06;
-  --color-accent: #d92d3a;
+  --color-brand: #06520F; /* Eminent Green */
+  --color-brand-dark: #022B09; /* Deep Forest */
+  --color-accent: #E60000; /* Eminent Red */
   --color-cream: #fdfdfb;
   --color-ink: #10200f;
   --font-serif: "Playfair Display", serif;

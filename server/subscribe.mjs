@@ -8,6 +8,6 @@ export default async (req) => {
   const sb = db()
   const { error } = await sb.from('newsletter_subscribers').insert({ email: e })
   if (error && error.code !== '23505') return json({ error: 'Could not subscribe. Please try again.' }, 500)
-  if (!error) await sendEmail(e, 'Welcome! You are on the list', emailShell(`<h2>Thanks for subscribing</h2><p>You'll be the first to hear about new books and occasional discounts. No spam, ever.</p><p><a href="${siteUrl()}/shop">Browse the shop</a></p>`, e)).catch(() => {})
+  if (!error) await sendEmail(e, 'Welcome! You are on the list', emailShell(`<h1 style="margin:0 0 6px;font-size:24px;color:#06520F">Thanks for subscribing</h1><p>You'll be the first to hear about new books and occasional discounts. No spam, ever.</p><p><a href="${siteUrl()}/shop">Browse the shop</a></p>`, e)).catch(() => {})
   return json({ ok: true, already: !!error })
 }

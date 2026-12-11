@@ -19,8 +19,7 @@ function Header() {
     <header className="sticky top-0 z-30 border-b border-black/10 bg-cream/85 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <Link to="/" className="flex min-h-11 items-center gap-3" aria-label={`${s.site_name}, home`}>
-          <picture><source type="image/webp" srcSet="/logo-128.webp" /><img src="/logo-128.jpg" alt="" width="44" height="44" decoding="async" className="h-11 w-11 rounded-full" /></picture>
-          <span className="hidden font-serif text-xl font-semibold sm:inline">{s.site_name}</span>
+          <img src="/brand/logo.svg" alt="" width="172" height="36" decoding="async" className="h-8 w-auto sm:h-9" />
         </Link>
         <nav aria-label="Main" className="hidden gap-8 md:flex">{links0.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} className={cls}>{l}</NavLink>)}</nav>
         <div className="flex items-center gap-2">
@@ -133,7 +132,7 @@ function Footer() {
   return (
     <footer className="mt-24 bg-brand-dark text-white">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-14 md:grid-cols-3">
-        <div><p className="font-serif text-2xl font-semibold">{s.site_name}</p><p className="mt-3 max-w-xs text-white/80">{s.tagline}</p><div className="mt-5"><Socials links={links} /></div></div>
+        <div><img src="/brand/logo-dark.svg" alt={s.site_name} width="230" height="48" loading="lazy" decoding="async" className="h-11 w-auto" /><p className="mt-3 max-w-xs text-white/80">{s.tagline}</p><div className="mt-5"><Socials links={links} /></div></div>
         <div><h2 className="font-sans text-sm font-semibold uppercase tracking-wider">Quick links</h2><nav aria-label="Footer" className="mt-3 flex flex-col text-white/85">{[...links0, ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 w-fit items-center underline-offset-4 hover:text-white hover:underline">{l}</Link>)}</nav></div>
         <div><h2 className="font-sans text-sm font-semibold uppercase tracking-wider">Stay in touch</h2><p className="mt-3 text-white/80">New releases and discounts, straight to your inbox.</p><Newsletter /></div>
       </div>
