@@ -2,6 +2,7 @@
 // Each handler lives in /server and only loads when its route is called.
 import { wrap } from './_adapt.js'
 const routes = {
+  log: () => import('../server/log.mjs'),
   admin: () => import('../server/admin.mjs'),
   broadcast: () => import('../server/broadcast.mjs'),
   checkout: () => import('../server/checkout.mjs'),

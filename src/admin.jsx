@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { LayoutDashboard, Package, Receipt, SlidersHorizontal, Mail, LogOut, Users, Smartphone, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Image as ImageIcon, ArrowLeft, Loader2, Lock, CheckCircle2, X, Clock, ChevronRight, ChevronDown, ArrowUp, ArrowDown, Search, Copy, Send, RefreshCw, BadgeCheck, UserRound, Download, Ellipsis, BookOpen, Video } from 'lucide-react'
+import { LayoutDashboard, Package, Receipt, SlidersHorizontal, Mail, LogOut, Users, Smartphone, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Image as ImageIcon, ArrowLeft, Loader2, Lock, CheckCircle2, X, Clock, ChevronRight, ChevronDown, ArrowUp, ArrowDown, Search, Copy, Send, RefreshCw, BadgeCheck, UserRound, Download, Ellipsis, BookOpen, Video, AlertTriangle, MinusCircle, Activity } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { naira } from './lib/data'
 import { refreshSite } from './lib/site'
@@ -74,9 +74,9 @@ function Sheet({ title, onClose, children }) {
     </div>
   )
 }
-const api = async (action, order_id) => {
+const api = async (action, order_id, extra) => {
   const { data: { session } } = await supabase.auth.getSession()
-  return fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ action, order_id }) })
+  return fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ action, order_id, ...extra }) })
     .then((r) => r.json()).catch(() => ({ error: 'Network error. Try again.' }))
 }
 
@@ -419,8 +419,10 @@ function OrderSheet({ id, onClose, changed }) {
   useEffect(() => { load() }, [id])
   const run = async (action) => {
     if (action === 'markpaid' && !confirm('Only do this if you have confirmed the money arrived in your Flutterwave account. Mark as paid and email the buyer?')) return
+    if (action === 'delete' && !confirm(`Delete order ${o.order_number}${o.status === 'paid' ? ' (it is PAID: it will disappear from your sales)' : ''}? This cannot be undone.`)) return
     setBusy(action); setMsg(null)
     const r = await api(action, id)
+    if (r.deleted) { changed?.(); onClose(); return }
     setMsg(r.error ? { bad: true, t: r.error } : { t: r.message }); setBusy('')
     await load(); changed?.()
   }
@@ -444,6 +446,7 @@ function OrderSheet({ id, onClose, changed }) {
             {o.status !== 'paid' && <button disabled={!!busy} onClick={() => run('recheck')} className={`${solid} !py-3`}>{busy === 'recheck' ? <Loader2 className="animate-spin" size={16} /> : <RefreshCw size={16} />} Check payment with Flutterwave</button>}
             {o.status !== 'paid' && <button disabled={!!busy} onClick={() => run('markpaid')} className={`${outline} !py-3`}>{busy === 'markpaid' ? <Loader2 className="animate-spin" size={16} /> : <BadgeCheck size={16} />} Mark as paid manually</button>}
             <a href={`mailto:${o.email}?subject=${encodeURIComponent(`Your order ${o.order_number}`)}`} className={`${outline} !py-3`}><Mail size={16} /> Email the buyer</a>
+            <button disabled={!!busy} onClick={() => run('delete')} className={`${danger} justify-center !py-3`}>{busy === 'delete' ? <Loader2 className="animate-spin" size={16} /> : <Trash2 size={16} />} Delete order</button>
           </div>
         </div>
       )}
@@ -580,7 +583,151 @@ function Messages() {
   return <div><Head title="Messages" sub="From the contact form" /><div className="divide-y divide-black/10 rounded-2xl border border-black/10 bg-white">{!m && <p className="p-6">Loading…</p>}{m?.length === 0 && <Empty icon={Mail} text="No messages yet." />}{m?.map((x) => <div key={x.id} className="p-4"><p className="font-semibold">{x.name} <span className="text-sm font-normal opacity-50">{new Date(x.created_at).toLocaleDateString()}</span></p><a className="text-sm text-brand underline" href={`mailto:${x.email}`}>{x.email}</a><p className="mt-2 whitespace-pre-line opacity-80">{x.message}</p></div>)}</div></div>
 }
 
-const nav = [['overview', LayoutDashboard, 'Home'], ['products', Package, 'Products'], ['orders', Receipt, 'Orders'], ['customers', UserRound, 'Customers'], ['subscribers', Users, 'Newsletter'], ['content', SlidersHorizontal, 'Content'], ['messages', Mail, 'Messages']]
+// ---------- System: health, problems and a log, in plain English (Simple) or full detail (Developer) ----------
+const SYS_AREAS = { payment: 'Payments', email: 'Emails', signin: 'Sign-in', webhook: 'Flutterwave notices', checker: 'Payment checker', admin: 'Admin actions', site: 'Website' }
+const when = (d) => new Date(d).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+// Message for WhatsApp: what broke, when, and the technical detail the developer needs.
+const report = (title, lines) => [`*EDS Shop: ${title}*`, `Site: ${location.host}`, `Time: ${new Date().toLocaleString()}`, '', ...lines, '', '(Sent from Admin › System)'].join('\n').slice(0, 3500)
+const eventLines = (e) => [`Problem: ${e.message}`, `When: ${when(e.at)}`, `Area: ${SYS_AREAS[e.area] || e.area}`, e.order_number && `Order: ${e.order_number}`, e.detail && `Details: ${JSON.stringify(e.detail).slice(0, 900)}`].filter(Boolean)
+function useDev() {
+  const [dev, setDev] = useState({ name: 'DevLaunch', whatsapp: '' })
+  useEffect(() => { supabase.from('ops_settings').select('key,value').then(({ data }) => { const m = Object.fromEntries((data || []).map((r) => [r.key, r.value])); setDev({ name: m.developer_name || 'DevLaunch', whatsapp: m.developer_whatsapp || '' }) }) }, [])
+  const send = (title, lines) => { const url = `https://wa.me/${dev.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(report(title, lines))}`; window.open(url, '_blank', 'noopener') }
+  return { dev, setDev, send }
+}
+const Dot = ({ ok }) => ok === true ? <CheckCircle2 size={20} className="shrink-0 text-brand" aria-label="Working" /> : ok === false ? <AlertTriangle size={20} className="shrink-0 text-accent" aria-label="Problem" /> : <MinusCircle size={20} className="shrink-0 opacity-40" aria-label="Optional" />
+
+function System() {
+  const [mode, setModeS] = useState(() => { try { return localStorage.getItem('eds-sys-mode') || 'simple' } catch { return 'simple' } })
+  const setMode = (m) => { setModeS(m); try { localStorage.setItem('eds-sys-mode', m) } catch {} }
+  const [checks, setChecks] = useState(null), [events, setEvents] = useState(null), [msg, setMsg] = useState(null), [busy, setBusy] = useState('')
+  const { dev, setDev, send } = useDev()
+  const load = async () => {
+    setChecks(null)
+    const [h, ev] = await Promise.all([api('health'), supabase.from('ops_events').select('*').order('at', { ascending: false }).limit(300)])
+    setChecks(h.checks || []); setEvents(ev.data || [])
+    if (h.error) setMsg({ bad: true, t: h.error })
+  }
+  useEffect(() => { load() }, [])
+  const tool = async (action, extra) => { setBusy(action); setMsg(null); const r = await api(action, null, extra); setMsg(r.error ? { bad: true, t: r.error } : { t: r.message }); setBusy(''); const ev = await supabase.from('ops_events').select('*').order('at', { ascending: false }).limit(300); setEvents(ev.data || []) }
+  const resolve = async (e) => { await supabase.from('ops_events').update({ resolved: true }).eq('id', e.id); setEvents(events.map((x) => (x.id === e.id ? { ...x, resolved: true } : x))) }
+  const week = Date.now() - 7 * 864e5
+  const problems = (events || []).filter((e) => e.level !== 'info' && !e.resolved && new Date(e.at) > week)
+  const broken = (checks || []).filter((c) => c.ok === false)
+  const fullReport = () => send('System report', [...(checks || []).map((c) => `${c.ok === true ? 'OK' : c.ok === false ? 'PROBLEM' : '--'} ${c.label}: ${c.summary}`), '', `Open problems (7 days): ${problems.length}`, ...problems.slice(0, 8).map((e) => `- ${when(e.at)} ${e.message}${e.order_number ? ` (${e.order_number})` : ''}`)])
+  return (
+    <div className="space-y-4">
+      <Head title="System" sub="Is everything working, and what to tell the developer" />
+      <div className="flex items-center gap-2"><Chips value={mode} set={setMode} options={[['simple', 'Simple'], ['dev', 'Developer']]} /><span className="flex-1" /><button onClick={load} className="grid h-11 w-11 place-items-center rounded-full hover:bg-black/5" aria-label="Refresh"><RefreshCw size={18} /></button></div>
+      {msg && <p className={`rounded-xl p-3 text-sm ${msg.bad ? 'bg-red-50 text-red-800' : 'bg-green-50'}`} role="status">{msg.t}</p>}
+      {!checks ? <Skel /> : mode === 'simple' ? (
+        <>
+          <div className={`rounded-3xl p-5 ${broken.length || problems.some((p) => p.level === 'error') ? 'bg-red-50' : problems.length ? 'bg-amber-50' : 'bg-green-50'}`}>
+            <p className="text-xl font-bold">{broken.length ? `${broken.length} thing${broken.length === 1 ? '' : 's'} not working` : problems.length ? `Working, with ${problems.length} thing${problems.length === 1 ? '' : 's'} to look at` : 'Everything is working'}</p>
+            <p className="mt-1 text-sm opacity-75">{broken.length || problems.length ? 'Each item below says what happened and what to do. If you are not sure, send it to the developer.' : 'Payments, emails and the payment checker are all fine.'}</p>
+            {(broken.length > 0 || problems.length > 0) && dev.whatsapp && <button onClick={fullReport} className={`${solid} mt-4 w-full !py-3 sm:w-auto`}><Send size={16} /> Send full report to {dev.name}</button>}
+          </div>
+          <div className={card}><p className="mb-2 font-semibold">Checks</p>
+            <ul className="divide-y divide-black/5">{checks.map((c) => (
+              <li key={c.key} className="flex gap-3 py-3"><Dot ok={c.ok} /><div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{c.label}</p><p className="text-sm opacity-75">{c.summary}</p>
+                {c.ok === false && <><p className="mt-1 text-sm"><b>What to do:</b> {c.fix}</p>{dev.whatsapp && <button onClick={() => send(c.label, [`Check failed: ${c.label}`, `What we see: ${c.summary}`, c.detail && `Details: ${JSON.stringify(c.detail)}`].filter(Boolean))} className="mt-2 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand"><Send size={14} /> Send to {dev.name}</button>}</>}
+              </div></li>
+            ))}</ul>
+          </div>
+          <div className={card}><p className="mb-1 font-semibold">Problems this week</p>
+            {problems.length === 0 ? <p className="text-sm opacity-70">None. Nice.</p> : <ul className="divide-y divide-black/5">{problems.map((e) => (
+              <li key={e.id} className="py-3"><p className="text-sm font-semibold leading-snug">{e.message}</p><p className="text-xs opacity-60">{when(e.at)} · {SYS_AREAS[e.area] || e.area}{e.order_number ? ` · ${e.order_number}` : ''}</p>
+                <div className="mt-1 flex flex-wrap gap-x-4">{dev.whatsapp && <button onClick={() => send(e.message, eventLines(e))} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand"><Send size={14} /> Send to {dev.name}</button>}<button onClick={() => resolve(e)} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold"><CheckCircle2 size={14} /> Mark as fixed</button></div></li>
+            ))}</ul>}
+          </div>
+          <EmailLog events={events} />
+          <div className={`${card} grid gap-2 sm:grid-cols-2`}>
+            <button disabled={!!busy} onClick={() => tool('test_email')} className={`${outline} !py-3`}>{busy === 'test_email' ? <Loader2 className="animate-spin" size={16} /> : <Mail size={16} />} Send me a test email</button>
+            <button disabled={!!busy} onClick={() => tool('run_checker')} className={`${outline} !py-3`}>{busy === 'run_checker' ? <Loader2 className="animate-spin" size={16} /> : <RefreshCw size={16} />} Check unpaid orders now</button>
+          </div>
+        </>
+      ) : <DevConsole checks={checks} events={events} setEvents={setEvents} tool={tool} busy={busy} dev={dev} setDev={setDev} send={send} resolve={resolve} />}
+    </div>
+  )
+}
+// Recent emails with a "did it arrive?" check (asks Resend for the delivery status).
+function EmailLog({ events }) {
+  const [st, setSt] = useState({})
+  const mails = (events || []).filter((e) => e.area === 'email').slice(0, 8)
+  const check = async (e) => { setSt((s) => ({ ...s, [e.id]: '…' })); const r = await api('email_status', null, { id: e.detail?.resend_id }); setSt((s) => ({ ...s, [e.id]: r.error || r.message })) }
+  return (
+    <div className={card}><p className="mb-1 font-semibold">Recent emails</p>
+      {mails.length === 0 ? <p className="text-sm opacity-70">No emails logged yet.</p> : <ul className="divide-y divide-black/5">{mails.map((e) => (
+        <li key={e.id} className="flex items-start gap-3 py-3"><Dot ok={e.level === 'info'} /><div className="min-w-0 flex-1"><p className="break-words text-sm leading-snug">{e.message}</p><p className="text-xs opacity-60">{when(e.at)}{e.order_number ? ` · ${e.order_number}` : ''}</p>
+          {e.level !== 'info' && e.detail?.error && <p className="mt-1 break-words text-xs text-red-800">{e.detail.error}</p>}
+          {e.detail?.resend_id && (st[e.id] ? <p className="mt-1 text-sm font-semibold">{st[e.id]}</p> : <button onClick={() => check(e)} className="mt-1 min-h-10 text-sm font-semibold text-brand">Did it arrive?</button>)}
+        </div></li>
+      ))}</ul>}
+    </div>
+  )
+}
+function DevConsole({ checks, events, setEvents, tool, busy, dev, setDev, send, resolve }) {
+  const [lv, setLv] = useState('all'), [ar, setAr] = useState('all'), [q, setQ] = useState(''), [open, setOpen] = useState(null), [to, setTo] = useState(''), [saved, setSaved] = useState('')
+  const needle = q.trim().toLowerCase()
+  const shown = (events || []).filter((e) => (lv === 'all' || e.level === lv) && (ar === 'all' || e.area === ar) && (!needle || JSON.stringify(e).toLowerCase().includes(needle)))
+  const tone2 = { error: 'bg-red-100 text-red-800', warn: 'bg-amber-100 text-amber-800', info: 'bg-black/5' }
+  const saveDev = async () => { await supabase.from('ops_settings').upsert([{ key: 'developer_name', value: dev.name }, { key: 'developer_whatsapp', value: dev.whatsapp.replace(/\D/g, '') }]); setSaved('Saved.') }
+  const clearOld = async () => { if (!confirm('Delete all info messages and fixed problems older than 7 days?')) return; await supabase.from('ops_events').delete().lt('at', new Date(Date.now() - 7 * 864e5).toISOString()).or('level.eq.info,resolved.eq.true'); const ev = await supabase.from('ops_events').select('*').order('at', { ascending: false }).limit(300); setEvents(ev.data || []) }
+  return (
+    <>
+      <div className={card}><p className="mb-2 font-semibold">Health checks</p>
+        <ul className="divide-y divide-black/5">{checks.map((c) => (
+          <li key={c.key} className="py-3"><div className="flex gap-3"><Dot ok={c.ok} /><div className="min-w-0 flex-1"><p className="font-semibold">{c.label} <span className="font-mono text-xs opacity-50">{c.key}</span></p><p className="text-sm opacity-75">{c.summary}</p>{c.fix && <p className="text-sm opacity-75">Fix: {c.fix}</p>}
+            {c.detail && <pre className="mt-1 overflow-x-auto rounded-lg bg-[#0d1a0d] p-2 text-xs text-green-200">{JSON.stringify(c.detail, null, 2)}</pre>}</div></div></li>
+        ))}</ul>
+      </div>
+      <div className={`${card} space-y-3`}>
+        <p className="font-semibold">Event log <span className="text-sm font-normal opacity-60">({shown.length} of {events?.length || 0}, newest first, kept 60 days)</span></p>
+        <div className="relative"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 opacity-50" /><input className={`${inp} !pl-11`} type="search" placeholder="Search messages, emails, order numbers, details" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <Chips value={lv} set={setLv} options={[['all', 'All'], ['error', 'Errors'], ['warn', 'Warnings'], ['info', 'Info']]} />
+        <Chips value={ar} set={setAr} options={[['all', 'All areas'], ...Object.entries(SYS_AREAS)]} />
+        <ul className="divide-y divide-black/5 font-mono text-[13px]">
+          {shown.length === 0 && <li className="py-6 text-center font-sans text-sm opacity-60">Nothing matches.</li>}
+          {shown.map((e) => (
+            <li key={e.id}>
+              <button onClick={() => setOpen(open === e.id ? null : e.id)} aria-expanded={open === e.id} className="flex w-full items-start gap-2 py-2.5 text-left">
+                <span className={`mt-0.5 shrink-0 rounded px-1.5 text-[11px] font-bold uppercase ${tone2[e.level]}`}>{e.level}</span>
+                <span className="min-w-0 flex-1"><span className={`block break-words font-sans text-sm ${e.resolved ? 'line-through opacity-50' : ''}`}>{e.message}</span><span className="block text-[11px] opacity-50">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}Z · {e.area}{e.order_number ? ` · ${e.order_number}` : ''}</span></span>
+              </button>
+              {open === e.id && <div className="pb-3">
+                <pre className="max-h-72 overflow-auto rounded-lg bg-[#0d1a0d] p-3 text-xs text-green-200">{JSON.stringify(e, null, 2)}</pre>
+                <div className="mt-2 flex flex-wrap gap-x-4 font-sans">
+                  <button onClick={() => navigator.clipboard?.writeText(JSON.stringify(e, null, 2))} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold"><Copy size={14} /> Copy</button>
+                  {dev.whatsapp && <button onClick={() => send(e.message, eventLines(e))} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand"><Send size={14} /> Send to {dev.name}</button>}
+                  {!e.resolved && e.level !== 'info' && <button onClick={() => resolve(e)} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold"><CheckCircle2 size={14} /> Mark as fixed</button>}
+                </div>
+              </div>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={`${card} space-y-3`}>
+        <p className="font-semibold">Tools</p>
+        <div className="flex gap-2"><input className={inp} type="email" placeholder="Send a test email to… (blank = you)" value={to} onChange={(e) => setTo(e.target.value)} /><button disabled={!!busy} onClick={() => tool('test_email', to ? { to } : undefined)} className={`${solid} shrink-0`}>{busy === 'test_email' ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />} Send</button></div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button disabled={!!busy} onClick={() => tool('run_checker')} className={`${outline} !py-3`}>{busy === 'run_checker' ? <Loader2 className="animate-spin" size={16} /> : <RefreshCw size={16} />} Run payment checker now</button>
+          <button onClick={clearOld} className={`${outline} !py-3`}><Trash2 size={16} /> Clear old info and fixed items</button>
+        </div>
+      </div>
+      <div className={`${card} space-y-3`}>
+        <p className="font-semibold">Developer contact</p>
+        <p className="text-sm opacity-70">Used by every “Send to developer” button. Change it when a new developer takes over.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Name"><input className={inp} value={dev.name} onChange={(e) => { setDev({ ...dev, name: e.target.value }); setSaved('') }} /></Field>
+          <Field label="WhatsApp number" hint="With country code, e.g. 2348012345678"><input className={inp} inputMode="tel" value={dev.whatsapp} onChange={(e) => { setDev({ ...dev, whatsapp: e.target.value }); setSaved('') }} /></Field>
+        </div>
+        <div className="flex items-center gap-3"><button onClick={saveDev} className={solid}><CheckCircle2 size={16} /> Save</button>{saved && <span className="text-sm">{saved}</span>}</div>
+      </div>
+    </>
+  )
+}
+
+const nav = [['overview', LayoutDashboard, 'Home'], ['products', Package, 'Products'], ['orders', Receipt, 'Orders'], ['customers', UserRound, 'Customers'], ['subscribers', Users, 'Newsletter'], ['content', SlidersHorizontal, 'Content'], ['messages', Mail, 'Messages'], ['system', Activity, 'System']]
 const tabs = ['overview', 'products', 'orders', 'customers'] // on the phone's bottom bar; the rest live under "More"
 const titles = Object.fromEntries(nav.map(([k, , l]) => [k, k === 'overview' ? 'Dashboard' : l]))
 export default function Admin() {
@@ -604,7 +751,7 @@ export default function Admin() {
   if (st === 'nosupa') return <Center>Connect Supabase first (see .env.example).</Center>
   if (st === 'login') return <Login done={check} />
   if (st === 'denied') return <Center><p>This account is not an admin.</p><button className={`${outline} mt-4`} onClick={out}>Sign out</button></Center>
-  const views = { overview: <Overview go={go} openOrder={setOrder} />, products: <Products />, orders: <Orders key={orderFilter} filter={orderFilter} openOrder={setOrder} />, customers: <Customers />, subscribers: <Subscribers />, content: <Content />, messages: <Messages /> }
+  const views = { overview: <Overview go={go} openOrder={setOrder} />, products: <Products />, orders: <Orders key={orderFilter} filter={orderFilter} openOrder={setOrder} />, customers: <Customers />, subscribers: <Subscribers />, content: <Content />, messages: <Messages />, system: <System /> }
   const item = (on) => `flex min-h-11 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${on ? 'bg-brand text-white' : 'hover:bg-black/5'}`
   const inMore = !tabs.includes(tab)
   return (

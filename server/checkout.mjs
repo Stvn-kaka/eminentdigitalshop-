@@ -1,4 +1,4 @@
-import { db, json, fulfill, siteUrl } from './lib.mjs'
+import { db, json, fulfill, siteUrl, logEvent } from './lib.mjs'
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   const { email, name, ids } = await req.json()
@@ -24,6 +24,7 @@ export default async (req) => {
   const fail = async (why, detail) => {
     console.error('[checkout]', why, JSON.stringify(detail))
     await sb.from('payments').update({ status: 'failed', raw: { stage: 'init', why, detail, at: new Date().toISOString() } }).eq('order_id', order.id)
+    await logEvent(sb, 'error', 'payment', `A customer could not reach the payment page: ${why}`, { ...detail, email }, order.order_number)
   }
   const key = (process.env.FLW_SECRET_KEY || '').trim()
   if (!key) { await fail('FLW_SECRET_KEY is not set on Vercel', null); return json({ error: 'Payments are not switched on yet.' }, 503) }
@@ -31,7 +32,7 @@ export default async (req) => {
   const pay = (amount, cur) => fetch('https://api.flutterwave.com/v3/payments', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ tx_ref: ref, amount, currency: cur, redirect_url: `${site}/order/success`, customer: { email, name: name || email }, customizations: { title: 'Eminent Digital Shop', logo: `${site}/logo.jpg` } }),
+    body: JSON.stringify({ tx_ref: ref, amount, currency: cur, redirect_url: `${site}/order/success`, customer: { email, name: name || email }, customizations: { title: 'Eminent Digital Shop', logo: `${site}/brand/favicon-180.png` } }),
   }).then(async (r) => { const t = await r.text(); try { return { http: r.status, ...JSON.parse(t) } } catch { return { http: r.status, body: t.slice(0, 300) } } })
     .catch((e) => ({ http: 0, network: String(e?.message || e) }))
   let j = await pay(total / 100, currency)

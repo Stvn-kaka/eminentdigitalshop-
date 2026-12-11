@@ -26,7 +26,7 @@ const Page = () => <div className="min-h-[60vh]" role="status" aria-label="Loadi
 class Guard extends Component {
   state = { err: null }
   static getDerivedStateFromError(err) { return { err } }
-  componentDidCatch(err) { console.error(err) }
+  componentDidCatch(err) { console.error(err); window.edsReportError?.(err?.message || String(err), err?.stack) }
   render() {
     if (!this.state.err) return this.props.children
     return <div className="mx-auto max-w-md px-6 py-24 text-center"><h1 className="text-2xl font-bold">Something didn't load properly</h1>

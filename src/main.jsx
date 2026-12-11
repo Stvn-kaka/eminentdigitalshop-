@@ -25,3 +25,14 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 // A page loaded fine, so allow one automatic reload again next time.
 setTimeout(() => { try { sessionStorage.removeItem('eds-reloaded') } catch {} }, 10000)
+
+// Send real errors from visitors' browsers to the admin's System page (at most 5 per visit).
+let sent = 0
+const reportError = (message, stack) => {
+  if (!import.meta.env.PROD || sent >= 5 || !message) return
+  sent++
+  fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ message: String(message), stack: String(stack || ''), path: location.pathname }) }).catch(() => {})
+}
+window.addEventListener('error', (e) => reportError(e.message, e.error?.stack))
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.message || e.reason, e.reason?.stack))
+window.edsReportError = reportError

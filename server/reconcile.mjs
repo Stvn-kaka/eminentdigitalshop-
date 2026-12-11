@@ -1,4 +1,4 @@
-import { db, json, settle, fromAddress } from './lib.mjs'
+import { db, json, settle, logEvent } from './lib.mjs'
 // Safety net, called every 2 minutes by Supabase (pg_cron). Checks recent unpaid orders with Flutterwave
 // and delivers any that were actually paid, so buyers get their products even if the redirect and webhook both fail.
 export default async (req) => {
@@ -13,6 +13,8 @@ export default async (req) => {
     const ref = o.payments?.[0]?.reference
     if (ref) out[ref] = await settle(sb, o, ref, null)
   }
-  const from = fromAddress()
-  return json({ checked: Object.keys(out).length, paid: Object.values(out).filter((x) => x === 'paid').length, email: { resend: !!process.env.RESEND_API_KEY, from: from, from_set: !!process.env.EMAIL_FROM, from_raw_ok: /^[^<>]*<[^@\s]+@[^>\s]+>$|^[^@\s]+@[^\s]+$/.test(String(process.env.EMAIL_FROM || '')) } })
+  const paid = Object.values(out).filter((x) => x === 'paid').length
+  await sb.from('ops_settings').upsert({ key: 'checker_last', value: new Date().toISOString() })
+  if (paid) await logEvent(sb, 'info', 'checker', `Payment checker found ${paid} paid order${paid === 1 ? '' : 's'} that had not been confirmed, and delivered ${paid === 1 ? 'it' : 'them'}`)
+  return json({ checked: Object.keys(out).length, paid })
 }

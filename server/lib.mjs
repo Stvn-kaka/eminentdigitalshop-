@@ -1,6 +1,18 @@
 import { createClient } from '@supabase/supabase-js'
 export const db = () => createClient(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 export const siteUrl = (req) => process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : req ? new URL(req.url).origin : '')
+// System log for the admin's System page. Never throws (logging must not break a sale).
+// dedupe: skip if the same message was already logged within this many minutes (stops repeats from the 2-minute checker).
+export async function logEvent(sb, level, area, message, detail = null, order_number = null, dedupe = 0) {
+  try {
+    sb ||= db()
+    if (dedupe) {
+      const { data } = await sb.from('ops_events').select('id').eq('area', area).eq('message', message).gte('at', new Date(Date.now() - dedupe * 60000).toISOString()).limit(1)
+      if (data?.length) return
+    }
+    await sb.from('ops_events').insert({ level, area, message: String(message).slice(0, 500), detail, order_number })
+  } catch (e) { console.error('[log]', e?.message) }
+}
 export const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } })
 // Sender address for every email. Cleans up EMAIL_FROM as typed into Vercel (stray quotes, backticks,
 // spaces, a bare address or a name without <...>) and falls back to the shop's own address.
@@ -12,14 +24,17 @@ export function fromAddress() {
   return `${name} <${email}>`
 }
 export async function sendEmail(to, subject, html) {
-  if (!process.env.RESEND_API_KEY) return false
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: fromAddress(), to, subject, html }),
-  })
-  if (!r.ok) console.error('[email]', r.status, (await r.text()).slice(0, 300))
-  return r.ok
+  if (!process.env.RESEND_API_KEY) return { ok: false, error: 'Email is not set up (RESEND_API_KEY missing on Vercel)' }
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: fromAddress(), to, subject, html }),
+    })
+    const t = await r.text(); let b = {}; try { b = JSON.parse(t) } catch {}
+    if (!r.ok) { console.error('[email]', r.status, t.slice(0, 300)); return { ok: false, error: `Resend ${r.status}: ${b.message || t.slice(0, 200)}` } }
+    return { ok: true, id: b.id }
+  } catch (e) { return { ok: false, error: `Network: ${e?.message || e}` } }
 }
 // How each product is delivered: 'download', 'reader' (read online only) or 'both'.
 // Falls back to 'download' if the delivery column has not been added yet, so nothing breaks.
@@ -40,7 +55,10 @@ export async function orderEmail(sb, o) {
       : [d !== 'download' && emailButton(`${site}/library`, 'Read in my library'), d !== 'reader' && emailButton(`${site}/download/${i.download_token}`, 'Download')].filter(Boolean)
     return `<div style="border:1px solid #e3ebe2;border-radius:12px;padding:16px 18px;margin:14px 0"><p style="margin:0;font-weight:bold;font-size:17px">${i.title_snapshot}</p>${btns.join('')}</div>`
   }).join('')
-  return sendEmail(o.email, `Your order ${o.order_number} is ready`, emailShell(`<h1 style="margin:0 0 6px;font-size:24px;color:#06520F">Thank you for your order!</h1><p style="margin:0;color:#4a5a49">Order ${o.order_number}</p>${list}<p style="font-size:14px;color:#4a5a49">To read or watch online, sign in to your library with <b>${o.email}</b>. Keep this email: the links work any time.</p>`)).catch(() => false)
+  const res = await sendEmail(o.email, `Your order ${o.order_number} is ready`, emailShell(`<h1 style="margin:0 0 6px;font-size:24px;color:#06520F">Thank you for your order!</h1><p style="margin:0;color:#4a5a49">Order ${o.order_number}</p>${list}<p style="font-size:14px;color:#4a5a49">To read or watch online, sign in to your library with <b>${o.email}</b>. Keep this email: the links work any time.</p>`))
+  if (res.ok) await logEvent(sb, 'info', 'email', `Order email sent to ${o.email}`, { resend_id: res.id, to: o.email }, o.order_number)
+  else await logEvent(sb, 'error', 'email', `Order email to ${o.email} could not be sent`, { error: res.error, to: o.email }, o.order_number)
+  return res
 }
 // Idempotent: only the first call for an order marks it paid and sends the email.
 export async function fulfill(sb, orderId, meta = {}) {
@@ -48,6 +66,7 @@ export async function fulfill(sb, orderId, meta = {}) {
   const { data: o } = await sb.from('orders').update({ status: 'paid', paid_at: now }).eq('id', orderId).eq('status', 'pending').select().maybeSingle()
   await sb.from('payments').update({ status: 'success', paid_at: now, channel: meta.channel || null, raw: meta.raw || null }).eq('order_id', orderId)
   if (!o) return
+  await logEvent(sb, 'info', 'payment', meta.channel === 'manual' ? `Order marked as paid by an admin` : `Payment received (${meta.channel || 'Flutterwave'})`, { channel: meta.channel || null, amount: o.total_kobo / 100, currency: o.currency }, o.order_number)
   await orderEmail(sb, o)
 }
 
@@ -91,7 +110,7 @@ export async function adminFrom(req, sb) {
 // If it's a confirmed, correct payment, the order is fulfilled. Returns 'paid', 'failed' or 'pending'.
 export async function settle(sb, order, ref, tid) {
   const key = (process.env.FLW_SECRET_KEY || '').trim()
-  if (!key) return 'pending'
+  if (!key) { await logEvent(sb, 'error', 'payment', 'Payments cannot be checked: FLW_SECRET_KEY is missing on Vercel', null, null, 60); return 'pending' }
   const url = tid ? `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(tid)}/verify`
     : `https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=${encodeURIComponent(ref)}`
   const r = await fetch(url, { headers: { Authorization: `Bearer ${key}` } }).catch(() => null)
@@ -105,6 +124,10 @@ export async function settle(sb, order, ref, tid) {
   if (r.status === 404 || (!d && /no transaction/i.test(body?.message || ''))) return 'pending' // buyer hasn't paid yet
   const detail = { http: r.status, message: body?.message, status: d?.status, reason: d?.processor_response, type: d?.payment_type, tx_ref: d?.tx_ref, currency: d?.currency, amount: d?.amount, want }
   const failed = d?.status === 'failed' && d.tx_ref === ref
+  const { data: was } = await sb.from('payments').select('status,order_id,orders(order_number,email)').eq('order_id', order.id).maybeSingle()
   await sb.from('payments').update({ ...(failed ? { status: 'failed' } : {}), raw: { stage: tid ? 'verify' : 'lookup', detail, at: new Date().toISOString() } }).eq('order_id', order.id)
+  const num = was?.orders?.order_number
+  if (failed && was?.status !== 'failed') await logEvent(sb, 'warn', 'payment', `Customer's payment failed${detail.reason ? `: ${detail.reason}` : ''}`, { ...detail, email: was?.orders?.email }, num)
+  if (r.status === 401 || r.status === 403) await logEvent(sb, 'error', 'payment', 'Flutterwave rejected our secret key, so payments cannot be confirmed', { http: r.status, message: body?.message }, null, 60)
   return failed ? 'failed' : 'pending'
 }
