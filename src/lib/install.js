@@ -6,9 +6,14 @@ let promptEvent = null
 const subs = new Set()
 const ping = () => subs.forEach((f) => f())
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
+export const markInstalled = () => { store.set('eds-installed', '1'); ping() }
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptEvent = e; ping() })
-  window.addEventListener('appinstalled', () => { promptEvent = null; store.set('eds-installed', '1'); ping() })
+  window.addEventListener('appinstalled', () => { promptEvent = null; markInstalled() })
+  // Opened as the app: remember it (on Android the browser shares this memory, so it stops offering "Install").
+  setTimeout(() => { if (isStandalone()) markInstalled() }, 0)
+  // Android Chrome can tell us directly whether EDS Library is installed.
+  navigator.getInstalledRelatedApps?.().then((apps) => { if (apps?.length) markInstalled() }).catch(() => {})
 }
 const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent || '')
 export const isStandalone = () => typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true)
@@ -29,13 +34,13 @@ export const browser = () => {
   if (/Safari/i.test(u)) return 'safari'
   return 'other'
 }
-// mode: 'installed' | 'prompt' (one-tap install popup) | 'ios' | 'android' | 'desktop' (show steps)
+// mode: 'app' (running as the installed app) | 'installed' (in the browser, app already on this phone) | 'prompt' (one-tap install popup) | 'ios' | 'android' | 'desktop' (show steps)
 //       | 'open-in-browser' (inside Gmail/Facebook etc.) | 'none' (this browser can't install apps)
 export function useInstall() {
   const [, force] = useState(0)
   useEffect(() => { const f = () => force((n) => n + 1); subs.add(f); return () => subs.delete(f) }, [])
   const b = browser()
-  const mode = isStandalone() || store.get('eds-installed') ? 'installed'
+  const mode = isStandalone() ? 'app' : store.get('eds-installed') ? 'installed'
     : promptEvent ? 'prompt'
     : inAppBrowser() ? 'open-in-browser'
     : isIOS() ? 'ios'

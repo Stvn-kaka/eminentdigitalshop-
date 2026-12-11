@@ -19,12 +19,15 @@ async function run(req) {
   if (error || !data?.properties?.hashed_token) { console.error('[signin]', error?.message); return json({ error: 'link_failed', detail: `Sign-in link: ${error?.message || 'no link returned'}` }, 500) }
   const site = siteUrl(req), p = data.properties
   const link = `${site}/library?token_hash=${encodeURIComponent(p.hashed_token)}&type=email`
+  const otp = p.email_otp || ''
+  // The code goes in the subject too: people can read it from the notification and iPhones offer to fill it in.
+  const code = otp ? `<p style="margin:22px 0 4px;color:#4a5a49">Using the EDS Library app? Type this code:</p><p style="margin:0;font-size:32px;letter-spacing:8px;font-weight:bold;color:#022B09">${otp}</p>` : ''
   const html = emailShell(`<h1 style="margin:0 0 6px;font-size:24px;color:#06520F">Your library is ready</h1><p style="margin:0">Tap the button to open your books and courses.</p>
-    ${emailButton(link, 'Open my library')}
-    <p style="margin-top:24px;font-size:13px;color:#6b7a6a">This button works once and expires in 1 hour. Didn't ask for this? You can ignore this email.</p>`)
+    ${emailButton(link, 'Open my library')}${code}
+    <p style="margin-top:24px;font-size:13px;color:#6b7a6a">The button and code work once and expire in 1 hour. Didn't ask for this? You can ignore this email.</p>`)
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: fromAddress(), to: email, subject: 'Your sign-in link for My Library', html }),
+    body: JSON.stringify({ from: fromAddress(), to: email, subject: otp ? `${otp} is your EDS Library code` : 'Your EDS Library sign-in link', html }),
   })
   if (!r.ok) {
     const t = (await r.text()).slice(0, 300); console.error('[signin] resend', r.status, t)

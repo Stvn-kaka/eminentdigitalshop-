@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle, X, Share, PlusSquare, Copy, Compass, EllipsisVertical, Menu, MonitorDown, House } from 'lucide-react'
-import { useInstall, snooze } from './lib/install'
+import { useInstall, snooze, markInstalled } from './lib/install'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/auth'
 import { Cover, primary, ghost } from './ui'
@@ -9,14 +9,14 @@ import { Cover, primary, ghost } from './ui'
 const wrap = 'mx-auto max-w-6xl px-5 py-12'
 
 export function SignIn({ compact = false }) {
-  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState('')
+  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState(''), [wait, setWait] = useState(0)
   const clean = () => email.trim().toLowerCase()
   async function go(e) {
     e.preventDefault(); setSt('sending'); setErr('')
     // Our own branded email first; falls back to Supabase's email only if ours isn't set up.
     const r = await fetch('/api/signin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: clean() }) })
       .then((x) => x.json()).catch(() => ({ error: 'network' }))
-    if (r.ok) { setSt('sent'); return }
+    if (r.ok) { setSt('sent'); setWait(30); return }
     if (r.error === 'email_not_configured') {
       const { error } = await supabase.auth.signInWithOtp({ email: clean(), options: { emailRedirectTo: `${location.origin}/library`, shouldCreateUser: true } })
       if (!error) { setSt('sent'); return }
@@ -24,24 +24,49 @@ export function SignIn({ compact = false }) {
     setErr((r.error === 'network' ? 'Check your internet connection and try again.' : 'We could not send the link. Please try again in a minute.') + (r.detail ? `\n(${r.detail})` : '')); setSt('')
   }
   const box = compact ? 'text-center' : 'mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-6 text-center sm:p-8'
-  if (st === 'sent') return (
+  useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t) }, [wait])
+  const verify = async (c) => {
+    setErr(''); setSt('checking')
+    const { error } = await supabase.auth.verifyOtp({ email: clean(), token: c, type: 'email' })
+    if (error) { setErr('That code is wrong or has expired. Check the latest email, or send a new one.'); setSt('sent'); setCode('') }
+  }
+  const onCode = (v) => { const c = v.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c) }
+  // Shortcut to their inbox, based on the email they typed and their phone.
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), android = /android/i.test(navigator.userAgent)
+  const gmail = /@(gmail|googlemail)\.com$/i.test(clean())
+  const inbox = gmail ? { label: 'Open Gmail', href: ios ? 'googlegmail://' : 'https://mail.google.com/mail/u/0/#inbox' }
+    : ios ? { label: 'Open Mail', href: 'message://' }
+    : /@(yahoo|ymail)\./i.test(clean()) ? { label: 'Open Yahoo Mail', href: 'https://mail.yahoo.com' }
+    : /@(outlook|hotmail|live)\./i.test(clean()) ? { label: 'Open Outlook', href: 'https://outlook.live.com/mail/' }
+    : android ? { label: 'Open email app', href: 'intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end' } : null
+  if (st === 'sent' || st === 'checking') return (
     <div className={box}>
       <Mail className="mx-auto text-brand" size={40} aria-hidden="true" />
       <h2 className="mt-4 text-2xl font-bold">Check your email</h2>
-      <p className="mt-2 opacity-80">If <b>{email}</b> has bought from us, your sign-in link is on its way. Tap <b>Open my library</b> in the email and you're in.</p>
-      <p className="mt-3 text-sm opacity-70">Can't find it? Check spam or promotions.</p>
-      <button onClick={() => { setSt(''); setErr('') }} className="mt-4 min-h-11 font-semibold text-brand underline-offset-4 hover:underline">Use a different email</button>
+      <p className="mt-2 opacity-80">We sent a 6-digit code to <b>{email}</b>. You'll see it in the email's subject, even from the notification.</p>
+      {inbox && <a href={inbox.href} className={`${ghost} mt-4 w-full`}><Mail size={18} aria-hidden="true" /> {inbox.label}</a>}
+      <label className="mt-5 block text-left text-sm font-semibold">Enter the code
+        <input value={code} onChange={(e) => onCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="••••••" autoFocus
+          className="mt-1 min-h-14 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-center text-2xl font-bold tracking-[0.5em]" aria-describedby="code-help" />
+      </label>
+      <p id="code-help" className="mt-2 text-left text-xs opacity-60">Or just tap <b>Open my library</b> in the email.</p>
+      {st === 'checking' && <p className="mt-3 flex items-center justify-center gap-2 text-sm" role="status"><Loader2 className="animate-spin" size={16} aria-hidden="true" /> Signing you in…</p>}
+      {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 text-sm">
+        <button disabled={wait > 0} onClick={(e) => { setCode(''); go(e) }} className="min-h-11 font-semibold text-brand underline-offset-4 hover:underline disabled:opacity-50">{wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}</button>
+        <button onClick={() => { setSt(''); setErr(''); setCode('') }} className="min-h-11 font-semibold text-brand underline-offset-4 hover:underline">Use a different email</button>
+      </div>
     </div>
   )
   return (
     <form onSubmit={go} className={compact ? '' : 'mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-6 sm:p-8'}>
       {!compact && <><h2 className="text-2xl font-bold">Sign in to your library</h2>
-      <p className="mt-2 opacity-80">Use the email you bought with. We'll send you a one-tap sign-in link. No password needed.</p></>}
+      <p className="mt-2 opacity-80">Use the email you bought with. We'll send you a 6-digit code. No password needed, and you stay signed in.</p></>}
       <label className={`${compact ? '' : 'mt-5 '}block text-sm font-semibold`}>Email address
         <input required type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="mt-1 min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-base font-normal" />
       </label>
       {err && <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
-      <button disabled={st === 'sending'} className={`${primary} mt-4 w-full disabled:opacity-60`}>{st === 'sending' ? 'Sending…' : 'Email me a sign-in link'}</button>
+      <button disabled={st === 'sending'} className={`${primary} mt-4 w-full disabled:opacity-60`}>{st === 'sending' ? 'Sending…' : 'Send my code'}</button>
     </form>
   )
 }
@@ -129,7 +154,8 @@ function Welcome({ onClose }) {
         </> : <>
           <p className="mb-5 mt-2 opacity-80">{mode === 'open-in-browser' ? 'One quick step first.' : mobile ? 'Three quick taps:' : 'Three quick clicks:'}</p>
           {mode === 'open-in-browser' ? <OpenInBrowser /> : <InstallSteps mode={mode} browser={browser} />}
-          <button onClick={onClose} className={`${primary} mt-6 w-full`}>Got it, continue reading</button>
+          <button onClick={() => { if (mode !== 'open-in-browser') markInstalled(); onClose() }} className={`${primary} mt-6 w-full`}>{mode === 'open-in-browser' ? 'Got it, continue reading' : "I've added it"}</button>
+          {mode !== 'open-in-browser' && <button onClick={onClose} className="mt-2 min-h-11 w-full text-sm font-semibold text-brand">Continue reading for now</button>}
         </>}
       </div>
     </Sheet>
@@ -140,8 +166,21 @@ function InstallStrip() {
   const { mode, install, browser, mobile } = useInstall()
   const [hidden, setHidden] = useState(() => Date.now() < snooze.until())
   const [steps, setSteps] = useState(false)
-  if (hidden || mode === 'installed' || mode === 'none') return null
+  if (hidden || mode === 'app' || mode === 'none') return null
   const close = () => { snooze.set(3); setHidden(true) }
+  // Already installed on this phone but reading in the browser: point them to the app instead.
+  if (mode === 'installed') return (
+    <>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-brand-dark pb-[env(safe-area-inset-bottom)] text-white" role="region" aria-label="Open the app">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
+          <img src="/eds-app-192.png" alt="" width="36" height="36" className="h-9 w-9 shrink-0 rounded-[22%]" />
+          <p className="min-w-0 flex-1 text-sm leading-tight"><b className="block">You have the EDS Library app</b><span className="opacity-80">{mobile ? 'Open it from your home screen' : 'Open it from your apps'} for the best reading</span></p>
+          <button onClick={close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10" aria-label="Close"><X size={18} /></button>
+        </div>
+      </div>
+      <div className="h-20" aria-hidden="true" />
+    </>
+  )
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-brand-dark pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-8px_24px_rgba(0,0,0,.15)]" role="region" aria-label="Install the app">
@@ -156,7 +195,8 @@ function InstallStrip() {
       {steps && <Sheet onClose={() => setSteps(false)} label="Install EDS Library">
         <h2 className="mb-4 text-center text-xl font-bold">Add EDS Library to your {mobile ? 'phone' : 'computer'}</h2>
         {mode === 'open-in-browser' ? <OpenInBrowser /> : <InstallSteps mode={mode} browser={browser} />}
-        <button onClick={() => setSteps(false)} className={`${primary} mt-6 w-full`}>Done</button>
+        <button onClick={() => { markInstalled(); setSteps(false) }} className={`${primary} mt-6 w-full`}>I've added it</button>
+        <button onClick={() => setSteps(false)} className="mt-2 min-h-11 w-full text-sm font-semibold text-brand">Maybe later</button>
       </Sheet>}
     </>
   )
@@ -193,7 +233,7 @@ export function Library() {
     if (!th || !supabase) return
     supabase.auth.verifyOtp({ token_hash: th, type: 'email' }).then(({ error }) => {
       if (error) setLinkErr('That sign-in link has expired or was already used. Ask for a new one below.')
-      else if (mode !== 'installed' && mode !== 'none') setWelcome(true)
+      else if (!['app', 'installed', 'none'].includes(mode)) setWelcome(true)
       history.replaceState(null, '', '/library')
     })
   }, [])
