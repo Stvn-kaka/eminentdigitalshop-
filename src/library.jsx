@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle, X, Share, PlusSquare, Copy, Compass, EllipsisVertical, Menu, MonitorDown, House } from 'lucide-react'
 import { useInstall, snooze, markInstalled } from './lib/install'
@@ -9,14 +9,14 @@ import { Cover, primary, ghost } from './ui'
 const wrap = 'mx-auto max-w-6xl px-5 py-12'
 
 export function SignIn({ compact = false }) {
-  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState(''), [wait, setWait] = useState(0)
+  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState(''), [wait, setWait] = useState(0), [codeLen, setCodeLen] = useState(6)
   const clean = () => email.trim().toLowerCase()
   async function go(e) {
     e.preventDefault(); setSt('sending'); setErr('')
     // Our own branded email first; falls back to Supabase's email only if ours isn't set up.
     const r = await fetch('/api/signin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: clean() }) })
       .then((x) => x.json()).catch(() => ({ error: 'network' }))
-    if (r.ok) { setSt('sent'); setWait(30); return }
+    if (r.ok) { setSt('sent'); setWait(30); if (r.len) setCodeLen(r.len); return }
     if (r.error === 'email_not_configured') {
       const { error } = await supabase.auth.signInWithOtp({ email: clean(), options: { emailRedirectTo: `${location.origin}/library`, shouldCreateUser: true } })
       if (!error) { setSt('sent'); return }
@@ -25,12 +25,22 @@ export function SignIn({ compact = false }) {
   }
   const box = compact ? 'text-center' : 'mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-6 text-center sm:p-8'
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t) }, [wait])
+  // One check at a time: pasting or autofill can fire the box several times, and a code only works once.
+  const busy = useRef(''), tried = useRef(new Set())
   const verify = async (c) => {
-    setErr(''); setSt('checking')
-    const { error } = await supabase.auth.verifyOtp({ email: clean(), token: c, type: 'email' })
-    if (error) { setErr('That code is wrong or has expired. Check the latest email, or send a new one.'); setSt('sent'); setCode('') }
+    if (busy.current || tried.current.has(c)) return
+    busy.current = c; setErr(''); setSt('checking')
+    // The code we email is a magic-link code; older Supabase setups label it differently, so try each in turn.
+    // A wrong-type attempt doesn't use up the code, so trying them one after another is safe.
+    let ok = false
+    for (const type of ['magiclink', 'email', 'recovery']) {
+      const { error } = await supabase.auth.verifyOtp({ email: clean(), token: c, type })
+      if (!error) { ok = true; break }
+    }
+    busy.current = ''
+    if (!ok) { tried.current.add(c); setErr('That code didn\'t work. Use the code from the newest email, or send a new one.'); setSt('sent'); setCode('') }
   }
-  const onCode = (v) => { const c = v.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c) }
+  const onCode = (v) => { const c = v.replace(/\D/g, '').slice(0, 8); setCode(c); if (c.length >= 6 && c.length === (codeLen || 6)) verify(c) }
   // Shortcut to their inbox, based on the email they typed and their phone.
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), android = /android/i.test(navigator.userAgent)
   const gmail = /@(gmail|googlemail)\.com$/i.test(clean())
@@ -43,10 +53,10 @@ export function SignIn({ compact = false }) {
     <div className={box}>
       <Mail className="mx-auto text-brand" size={40} aria-hidden="true" />
       <h2 className="mt-4 text-2xl font-bold">Check your email</h2>
-      <p className="mt-2 opacity-80">We sent a 6-digit code to <b>{email}</b>. You'll see it in the email's subject, even from the notification.</p>
+      <p className="mt-2 opacity-80">We sent a {codeLen}-digit code to <b>{email}</b>. You'll see it in the email's subject, even from the notification.</p>
       {inbox && <a href={inbox.href} className={`${ghost} mt-4 w-full`}><Mail size={18} aria-hidden="true" /> {inbox.label}</a>}
       <label className="mt-5 block text-left text-sm font-semibold">Enter the code
-        <input value={code} onChange={(e) => onCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} placeholder="••••••" autoFocus
+        <input value={code} onChange={(e) => onCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={codeLen} placeholder="••••••" autoFocus
           className="mt-1 min-h-14 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-center text-2xl font-bold tracking-[0.5em]" aria-describedby="code-help" />
       </label>
       <p id="code-help" className="mt-2 text-left text-xs opacity-60">Or just tap <b>Open my library</b> in the email.</p>

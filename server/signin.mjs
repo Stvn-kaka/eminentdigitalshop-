@@ -34,5 +34,5 @@ async function run(req) {
     let m = t; try { m = JSON.parse(t).message || t } catch {}
     return json({ error: 'send_failed', detail: `Email (Resend ${r.status}): ${m}` }, 502)
   }
-  return json({ ok: true })
+  return json({ ok: true, len: otp.length || 6 })
 }
