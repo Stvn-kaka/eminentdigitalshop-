@@ -118,7 +118,7 @@ function Welcome({ onClose }) {
   return (
     <Sheet onClose={onClose} label="Get the EDS Library app">
       <div className="text-center">
-        <img src="/eds-library-192.png" alt="" width="72" height="72" className="mx-auto h-18 w-18 rounded-[22%]" />
+        <img src="/eds-app-192.png" alt="" width="72" height="72" className="mx-auto h-18 w-18 rounded-[22%]" />
         <h2 className="mt-4 text-2xl font-bold">You're in!</h2>
         {!steps ? <>
           <p className="mt-2 opacity-80">Get the <b>EDS Library</b> app {mobile ? 'on your phone' : 'on this computer'}. One tap to open your books and courses next time, no email link needed.</p>
@@ -146,7 +146,7 @@ function InstallStrip() {
     <>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-brand-dark pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-8px_24px_rgba(0,0,0,.15)]" role="region" aria-label="Install the app">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-          <img src="/eds-library-192.png" alt="" width="36" height="36" className="h-9 w-9 shrink-0 rounded-[22%]" />
+          <img src="/eds-app-192.png" alt="" width="36" height="36" className="h-9 w-9 shrink-0 rounded-[22%]" />
           <p className="min-w-0 flex-1 text-sm leading-tight"><b className="block">EDS Library app</b><span className="opacity-80">Open your books in one tap</span></p>
           <button onClick={async () => { if (mode === 'prompt') { if (await install()) setHidden(true) } else setSteps(true) }} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-dark">Install</button>
           <button onClick={close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10" aria-label="Not now"><X size={18} /></button>
