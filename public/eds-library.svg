@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- EDS Library app icon: flat. Eminent Green field, white open book, Eminent Red bookmark. Book sits in the central safe zone. -->
+  <rect width="1024" height="1024" fill="#06520F"/>
+  <g transform="translate(512 530) scale(1.14) translate(-512 -530)">
+  <!-- page block underneath (gives the book a little thickness, still flat) -->
+  <path d="M504 392 C432 352 318 342 226 362 V722 C318 704 432 714 504 756 Z" fill="#9CCB9F"/>
+  <path d="M520 392 C592 352 706 342 798 362 V722 C706 704 592 714 520 756 Z" fill="#9CCB9F"/>
+  <!-- pages -->
+  <path d="M502 366 C430 326 330 316 244 334 V690 C330 672 430 682 502 724 Z" fill="#FFFFFF"/>
+  <path d="M522 366 C594 326 694 316 780 334 V690 C694 672 594 682 522 724 Z" fill="#FFFFFF"/>
+  <!-- bookmark -->
+  <path d="M640 300 H704 V486 L672 456 L640 486 Z" fill="#E60000"/>
+</g>
+</svg>

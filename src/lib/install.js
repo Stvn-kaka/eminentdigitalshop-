@@ -16,14 +16,31 @@ export const isIOS = () => /iphone|ipad|ipod/i.test(ua()) || (/macintosh/i.test(
 // Gmail, Facebook, Instagram etc. open links in their own browser, where "Add to Home Screen" isn't offered.
 export const inAppBrowser = () => /(GSA|FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|LinkedInApp|Snapchat|TikTok|; wv\))/i.test(ua())
 
-// mode: 'installed' | 'prompt' (one-tap install) | 'ios' (show Share steps) | 'open-in-browser' | 'none' (can't install here)
+export const isAndroid = () => /android/i.test(ua())
+const mobile = () => isAndroid() || isIOS() || /mobi/i.test(ua())
+// Which browser, so the steps match what's on screen.
+export const browser = () => {
+  const u = ua()
+  if (/SamsungBrowser/i.test(u)) return 'samsung'
+  if (/Firefox|FxiOS/i.test(u)) return 'firefox'
+  if (/OPR\/|Opera/i.test(u)) return 'opera'
+  if (/Edg\//i.test(u)) return 'edge'
+  if (/CriOS|Chrome/i.test(u)) return 'chrome'
+  if (/Safari/i.test(u)) return 'safari'
+  return 'other'
+}
+// mode: 'installed' | 'prompt' (one-tap install popup) | 'ios' | 'android' | 'desktop' (show steps)
+//       | 'open-in-browser' (inside Gmail/Facebook etc.) | 'none' (this browser can't install apps)
 export function useInstall() {
   const [, force] = useState(0)
   useEffect(() => { const f = () => force((n) => n + 1); subs.add(f); return () => subs.delete(f) }, [])
+  const b = browser()
   const mode = isStandalone() || store.get('eds-installed') ? 'installed'
     : promptEvent ? 'prompt'
     : inAppBrowser() ? 'open-in-browser'
     : isIOS() ? 'ios'
+    : isAndroid() ? 'android'
+    : !mobile() && ['chrome', 'edge', 'safari'].includes(b) ? 'desktop'
     : 'none'
   const install = async () => {
     if (!promptEvent) return false
@@ -33,6 +50,6 @@ export function useInstall() {
     if (outcome === 'accepted') store.set('eds-installed', '1')
     return outcome === 'accepted'
   }
-  return { mode, install }
+  return { mode, install, browser: b, mobile: mobile() }
 }
 export const snooze = { until: () => Number(store.get('eds-install-snooze') || 0), set: (days) => store.set('eds-install-snooze', String(Date.now() + days * 864e5)) }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle, X, Share, PlusSquare, Copy, Compass } from 'lucide-react'
+import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle, X, Share, PlusSquare, Copy, Compass, EllipsisVertical, Menu, MonitorDown, House } from 'lucide-react'
 import { useInstall, snooze } from './lib/install'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/auth'
@@ -47,12 +47,46 @@ export function SignIn({ compact = false }) {
 }
 
 // ---------- Get the app: welcome sheet after sign-in, iPhone steps, and the slim install strip ----------
-function IosSteps() {
+// Step-by-step install for each phone and browser (no popup exists outside Android Chrome & desktop Chrome/Edge).
+function InstallSteps({ mode, browser }) {
+  const I = { share: Share, add: PlusSquare, dots: EllipsisVertical, menu: Menu, done: CheckCircle2, monitor: MonitorDown, home: House }
+  const iosChrome = browser === 'chrome' || browser === 'edge' || browser === 'firefox'
+  const steps = mode === 'ios' ? [
+      ['share', <>Tap the <b>Share</b> button {iosChrome ? <>(top right, next to the address bar)</> : <>at the bottom of Safari</>}</>],
+      ['add', <>Scroll down and tap <b>Add to Home Screen</b></>],
+      ['done', <>Tap <b>Add</b>. EDS Library is now on your home screen</>],
+    ] : mode === 'android' ? (
+      browser === 'samsung' ? [
+        ['menu', <>Tap the <b>menu</b> button (☰) at the bottom right</>],
+        ['add', <>Tap <b>Add page to</b>, then <b>Home screen</b></>],
+        ['done', <>Tap <b>Add</b>. EDS Library is now on your home screen</>],
+      ] : browser === 'firefox' ? [
+        ['dots', <>Tap the <b>⋮</b> menu</>],
+        ['add', <>Tap <b>Add app to Home screen</b> (or <b>Install</b>)</>],
+        ['done', <>Tap <b>Add</b>. EDS Library is now on your home screen</>],
+      ] : browser === 'opera' ? [
+        ['dots', <>Tap the <b>⋮</b> menu at the top right</>],
+        ['add', <>Tap <b>Add to</b>, then <b>Home screen</b></>],
+        ['done', <>Tap <b>Add</b>. EDS Library is now on your home screen</>],
+      ] : [
+        ['dots', <>Tap the <b>⋮</b> menu at the top right of Chrome</>],
+        ['add', <>Tap <b>Install app</b> or <b>Add to Home screen</b></>],
+        ['done', <>Tap <b>Install</b>. EDS Library is now with your other apps</>],
+      ]
+    ) : mode === 'desktop' ? (
+      browser === 'safari' ? [
+        ['menu', <>In the top menu bar, click <b>File</b></>],
+        ['add', <>Click <b>Add to Dock</b></>],
+        ['done', <>Click <b>Add</b>. EDS Library is now in your Dock</>],
+      ] : [
+        ['monitor', <>Click the <b>install</b> icon at the right end of the address bar, or open the <b>{browser === 'edge' ? '⋯' : '⋮'}</b> menu</>],
+        ['add', <>Choose <b>{browser === 'edge' ? 'Apps › Install this site as an app' : 'Install EDS Library'}</b></>],
+        ['done', <>Click <b>Install</b>. EDS Library opens in its own window</>],
+      ]
+    ) : []
   return (
     <ol className="space-y-3 text-left">
-      <li className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><Share size={20} aria-hidden="true" /></span><span>Tap the <b>Share</b> button at the bottom of Safari</span></li>
-      <li className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><PlusSquare size={20} aria-hidden="true" /></span><span>Scroll down and tap <b>Add to Home Screen</b></span></li>
-      <li className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><CheckCircle2 size={20} aria-hidden="true" /></span><span>Tap <b>Add</b>. My Library is now on your phone</span></li>
+      {steps.map(([k, t], i) => { const Ic = I[k]; return <li key={i} className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><Ic size={20} aria-hidden="true" /></span><span>{t}</span></li> })}
     </ol>
   )
 }
@@ -60,7 +94,7 @@ function OpenInBrowser() {
   const [copied, setCopied] = useState(false)
   return (
     <div className="space-y-3 text-left">
-      <p className="flex items-start gap-3"><Compass className="mt-0.5 shrink-0 text-brand" size={20} aria-hidden="true" /><span>You opened this inside another app. To install, tap the <b>⋯</b> menu and choose <b>Open in browser</b> (Safari or Chrome), then come back to My Library.</span></p>
+      <p className="flex items-start gap-3"><Compass className="mt-0.5 shrink-0 text-brand" size={20} aria-hidden="true" /><span>You opened this inside another app. To install, tap the <b>⋯</b> menu and choose <b>Open in browser</b> (Safari or Chrome), then come back to EDS Library.</span></p>
       <button type="button" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/library`).then(() => setCopied(true)) }} className={`${ghost} w-full`}><Copy size={16} aria-hidden="true" /> {copied ? 'Link copied' : 'Copy the library link'}</button>
     </div>
   )
@@ -78,23 +112,23 @@ function Sheet({ children, onClose, label }) {
 }
 // Shown once, right after someone signs in from the email link.
 function Welcome({ onClose }) {
-  const { mode, install } = useInstall()
+  const { mode, install, browser, mobile } = useInstall()
   const [steps, setSteps] = useState(false)
   const get = async () => { if (mode === 'prompt') { await install(); onClose() } else setSteps(true) }
   return (
-    <Sheet onClose={onClose} label="Get the My Library app">
+    <Sheet onClose={onClose} label="Get the EDS Library app">
       <div className="text-center">
-        <img src="/library-icon-192.png" alt="" width="72" height="72" className="mx-auto h-18 w-18 rounded-2xl shadow-md" />
+        <img src="/eds-library-192.png" alt="" width="72" height="72" className="mx-auto h-18 w-18 rounded-[22%]" />
         <h2 className="mt-4 text-2xl font-bold">You're in!</h2>
         {!steps ? <>
-          <p className="mt-2 opacity-80">Get the My Library app on your phone. One tap to open your books and courses next time, no email link needed.</p>
+          <p className="mt-2 opacity-80">Get the <b>EDS Library</b> app {mobile ? 'on your phone' : 'on this computer'}. One tap to open your books and courses next time, no email link needed.</p>
           <div className="mt-6 grid gap-2">
             <button onClick={get} className={`${primary} w-full`}><Smartphone size={18} aria-hidden="true" /> Get the app</button>
             <button onClick={onClose} className={`${ghost} w-full`}>Continue reading</button>
           </div>
         </> : <>
-          <p className="mb-5 mt-2 opacity-80">{mode === 'open-in-browser' ? 'One quick step first.' : 'Three quick taps:'}</p>
-          {mode === 'open-in-browser' ? <OpenInBrowser /> : <IosSteps />}
+          <p className="mb-5 mt-2 opacity-80">{mode === 'open-in-browser' ? 'One quick step first.' : mobile ? 'Three quick taps:' : 'Three quick clicks:'}</p>
+          {mode === 'open-in-browser' ? <OpenInBrowser /> : <InstallSteps mode={mode} browser={browser} />}
           <button onClick={onClose} className={`${primary} mt-6 w-full`}>Got it, continue reading</button>
         </>}
       </div>
@@ -103,7 +137,7 @@ function Welcome({ onClose }) {
 }
 // Slim strip at the bottom for people who haven't installed yet. Closing it hides it for 3 days.
 function InstallStrip() {
-  const { mode, install } = useInstall()
+  const { mode, install, browser, mobile } = useInstall()
   const [hidden, setHidden] = useState(() => Date.now() < snooze.until())
   const [steps, setSteps] = useState(false)
   if (hidden || mode === 'installed' || mode === 'none') return null
@@ -112,16 +146,16 @@ function InstallStrip() {
     <>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-brand-dark pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-8px_24px_rgba(0,0,0,.15)]" role="region" aria-label="Install the app">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-          <img src="/library-icon-192.png" alt="" width="36" height="36" className="h-9 w-9 shrink-0 rounded-lg" />
-          <p className="min-w-0 flex-1 text-sm leading-tight"><b className="block">My Library app</b><span className="opacity-80">Open your books in one tap</span></p>
+          <img src="/eds-library-192.png" alt="" width="36" height="36" className="h-9 w-9 shrink-0 rounded-[22%]" />
+          <p className="min-w-0 flex-1 text-sm leading-tight"><b className="block">EDS Library app</b><span className="opacity-80">Open your books in one tap</span></p>
           <button onClick={async () => { if (mode === 'prompt') { if (await install()) setHidden(true) } else setSteps(true) }} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-dark">Install</button>
           <button onClick={close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10" aria-label="Not now"><X size={18} /></button>
         </div>
       </div>
       <div className="h-20" aria-hidden="true" />
-      {steps && <Sheet onClose={() => setSteps(false)} label="Install My Library">
-        <h2 className="mb-4 text-center text-xl font-bold">Add My Library to your phone</h2>
-        {mode === 'open-in-browser' ? <OpenInBrowser /> : <IosSteps />}
+      {steps && <Sheet onClose={() => setSteps(false)} label="Install EDS Library">
+        <h2 className="mb-4 text-center text-xl font-bold">Add EDS Library to your {mobile ? 'phone' : 'computer'}</h2>
+        {mode === 'open-in-browser' ? <OpenInBrowser /> : <InstallSteps mode={mode} browser={browser} />}
         <button onClick={() => setSteps(false)} className={`${primary} mt-6 w-full`}>Done</button>
       </Sheet>}
     </>
@@ -176,7 +210,7 @@ export function Library() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-4xl font-bold md:text-5xl">My Library</h1><p className="mt-2 opacity-80">{session ? <>Signed in as <b>{session.user.email}</b></> : 'All your books in one place, on any device.'}</p></div>
         <div className="flex flex-wrap gap-2">
-          {mode === 'prompt' && <button onClick={install} className={ghost}><Smartphone size={18} aria-hidden="true" /> Get the app</button>}
+          {mode === 'prompt' && <button onClick={install} className={ghost}><Smartphone size={18} aria-hidden="true" /> Get the EDS Library app</button>}
           {session && <button onClick={() => supabase.auth.signOut()} className={ghost}><LogOut size={18} aria-hidden="true" /> Sign out</button>}
         </div>
       </div>

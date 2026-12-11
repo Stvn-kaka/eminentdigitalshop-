@@ -1,7 +1,7 @@
 {
-  "name": "Eminent Digital Shop",
-  "short_name": "My Library",
-  "description": "Your books, ready to read on any device.",
+  "name": "EDS Library",
+  "short_name": "EDS Library",
+  "description": "Your Eminent Digital Shop books and courses, one tap away.",
   "id": "/library",
   "start_url": "/library",
   "scope": "/",
@@ -9,8 +9,23 @@
   "background_color": "#fdfdfb",
   "theme_color": "#022B09",
   "icons": [
-    { "src": "/library-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/library-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/library-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/eds-library-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/eds-library-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/eds-library-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
