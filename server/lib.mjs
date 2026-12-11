@@ -70,6 +70,7 @@ export const emailShell = (body, email) => {
     <tr><td style="padding:8px 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#10200f">${body}</td></tr>
     <tr><td style="padding:20px 32px;background:#022B09;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#cfe3cf">
       <a href="${site}" style="color:#ffffff;font-weight:bold;text-decoration:none">eminentdigitalshop.store</a><br>Books, courses and templates to grow your money and business.
+      <br><span style="color:#8fb38f">Powered by DevLaunch</span>
       ${email ? `<br><br>You get this because you subscribed at ${site.replace(/^https?:\/\//, '')}. <a href="${unsubUrl(email)}" style="color:#ffffff">Unsubscribe</a>` : ''}
     </td></tr>
   </table>

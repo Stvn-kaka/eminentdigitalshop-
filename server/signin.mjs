@@ -1,5 +1,5 @@
 import { db, json, siteUrl, emailShell, emailButton, fromAddress } from './lib.mjs'
-// Library sign-in email, sent by us (not Supabase): branded, links to our own domain, plus a 6-digit code
+// Library sign-in email, sent by us (not Supabase): branded, one button that links to our own domain.
 // for when the link opens in a different browser/app. Only sent to emails that have bought something.
 export default async (req) => { try { return await run(req) } catch (e) { console.error('[signin]', e); return json({ error: 'server', detail: `Server: ${e?.message || e}` }, 500) } }
 async function run(req) {
@@ -19,10 +19,9 @@ async function run(req) {
   if (error || !data?.properties?.hashed_token) { console.error('[signin]', error?.message); return json({ error: 'link_failed', detail: `Sign-in link: ${error?.message || 'no link returned'}` }, 500) }
   const site = siteUrl(req), p = data.properties
   const link = `${site}/library?token_hash=${encodeURIComponent(p.hashed_token)}&type=email`
-  const code = p.email_otp ? `<p style="margin:22px 0 4px;color:#4a5a49">Or type this code on the sign-in page:</p><p style="margin:0;font-size:30px;letter-spacing:8px;font-weight:bold;color:#022B09">${p.email_otp}</p>` : ''
   const html = emailShell(`<h1 style="margin:0 0 6px;font-size:24px;color:#06520F">Your library is ready</h1><p style="margin:0">Tap the button to open your books and courses.</p>
-    ${emailButton(link, 'Open my library')}${code}
-    <p style="margin-top:24px;font-size:13px;color:#6b7a6a">The link and code work once and expire in 1 hour. Didn't ask for this? You can ignore this email.</p>`)
+    ${emailButton(link, 'Open my library')}
+    <p style="margin-top:24px;font-size:13px;color:#6b7a6a">This button works once and expires in 1 hour. Didn't ask for this? You can ignore this email.</p>`)
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
     body: JSON.stringify({ from: fromAddress(), to: email, subject: 'Your sign-in link for My Library', html }),

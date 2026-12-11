@@ -616,6 +616,7 @@ export default function Admin() {
           {install && <button onClick={install} className={item(false)}><Smartphone size={18} /> Install admin app</button>}
           <a href="/" target="_blank" rel="noreferrer" className={item(false)}><ExternalLink size={18} /> View shop</a>
           <button onClick={out} className={item(false)}><LogOut size={18} /> Sign out</button>
+          <p className="px-4 pt-3 text-xs opacity-50">Powered by DevLaunch</p>
         </div>
       </aside>
       <div className="min-w-0">
@@ -638,6 +639,7 @@ export default function Admin() {
             {install && <button onClick={install} className={item(false)}><Smartphone size={18} /> Install admin app</button>}
             <a href="/" className={item(false)}><ExternalLink size={18} /> View shop</a>
             <button onClick={out} className={item(false)}><LogOut size={18} /> Sign out</button>
+            <p className="px-4 pt-3 text-xs opacity-50">Powered by DevLaunch</p>
           </div>
         </Sheet>
       )}

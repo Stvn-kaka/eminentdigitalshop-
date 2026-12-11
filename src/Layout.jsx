@@ -136,7 +136,7 @@ function Footer() {
         <div><h2 className="font-sans text-sm font-semibold uppercase tracking-wider">Quick links</h2><nav aria-label="Footer" className="mt-3 flex flex-col text-white/85">{[...links0, ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions']].map(([to, l]) => <Link key={to} to={to} className="flex min-h-11 w-fit items-center underline-offset-4 hover:text-white hover:underline">{l}</Link>)}</nav></div>
         <div><h2 className="font-sans text-sm font-semibold uppercase tracking-wider">Stay in touch</h2><p className="mt-3 text-white/80">New releases and discounts, straight to your inbox.</p><Newsletter /></div>
       </div>
-      <p className="border-t border-white/10 py-5 text-center text-sm text-white/75">© {new Date().getFullYear()} {s.site_name}. Secure payments by Flutterwave.</p>
+      <div className="border-t border-white/10 px-5 py-5 text-center text-sm text-white/75"><p>© {new Date().getFullYear()} {s.site_name}. Secure payments by Flutterwave.</p><p className="mt-1 text-white/60">Powered by <span className="font-semibold text-white/85">DevLaunch</span></p></div>
     </footer>
   )
 }

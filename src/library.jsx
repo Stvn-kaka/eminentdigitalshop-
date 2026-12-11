@@ -1,27 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle } from 'lucide-react'
+import { BookOpen, Download, LogOut, Mail, Loader2, Smartphone, CheckCircle2, PlayCircle, X, Share, PlusSquare, Copy, Compass } from 'lucide-react'
+import { useInstall, snooze } from './lib/install'
 import { supabase } from './lib/supabase'
 import { useSession } from './lib/auth'
 import { Cover, primary, ghost } from './ui'
 
 const wrap = 'mx-auto max-w-6xl px-5 py-12'
 
-// "Add to home screen" for browsers that support it (Android Chrome and others).
-function useInstall() {
-  const [ev, setEv] = useState(null), [done, setDone] = useState(false)
-  useEffect(() => {
-    const on = (e) => { e.preventDefault(); setEv(e) }
-    const ok = () => setDone(true)
-    window.addEventListener('beforeinstallprompt', on); window.addEventListener('appinstalled', ok)
-    return () => { window.removeEventListener('beforeinstallprompt', on); window.removeEventListener('appinstalled', ok) }
-  }, [])
-  const standalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches
-  return { can: !!ev && !done && !standalone, install: async () => { ev?.prompt(); await ev?.userChoice; setEv(null) } }
-}
-
 export function SignIn({ compact = false }) {
-  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState(''), [code, setCode] = useState('')
+  const [email, setEmail] = useState(''), [st, setSt] = useState(''), [err, setErr] = useState('')
   const clean = () => email.trim().toLowerCase()
   async function go(e) {
     e.preventDefault(); setSt('sending'); setErr('')
@@ -35,25 +23,14 @@ export function SignIn({ compact = false }) {
     }
     setErr((r.error === 'network' ? 'Check your internet connection and try again.' : 'We could not send the link. Please try again in a minute.') + (r.detail ? `\n(${r.detail})` : '')); setSt('')
   }
-  async function useCode(e) {
-    e.preventDefault(); setErr(''); setSt('checking')
-    const { error } = await supabase.auth.verifyOtp({ email: clean(), token: code.trim(), type: 'email' })
-    if (error) { setErr('That code is wrong or has expired. Ask for a new link.'); setSt('sent') }
-  }
   const box = compact ? 'text-center' : 'mx-auto max-w-md rounded-3xl border border-black/10 bg-white p-6 text-center sm:p-8'
-  if (st === 'sent' || st === 'checking') return (
+  if (st === 'sent') return (
     <div className={box}>
       <Mail className="mx-auto text-brand" size={40} aria-hidden="true" />
       <h2 className="mt-4 text-2xl font-bold">Check your email</h2>
-      <p className="mt-2 opacity-80">If <b>{email}</b> has bought from us, a sign-in link and a 6-digit code are on their way. Can't find it? Check spam or promotions.</p>
-      <form onSubmit={useCode} className="mt-5 text-left">
-        <label className="block text-sm font-semibold">Or type the 6-digit code
-          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="mt-1 min-h-12 w-full rounded-xl border border-black/20 bg-white px-4 py-3 text-center text-xl tracking-[0.4em]" />
-        </label>
-        {err && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
-        <button disabled={code.length < 6 || st === 'checking'} className={`${primary} mt-3 w-full disabled:opacity-60`}>{st === 'checking' ? 'Checking…' : 'Open my library'}</button>
-      </form>
-      <button onClick={() => { setSt(''); setCode(''); setErr('') }} className="mt-4 min-h-11 font-semibold text-brand underline-offset-4 hover:underline">Use a different email</button>
+      <p className="mt-2 opacity-80">If <b>{email}</b> has bought from us, your sign-in link is on its way. Tap <b>Open my library</b> in the email and you're in.</p>
+      <p className="mt-3 text-sm opacity-70">Can't find it? Check spam or promotions.</p>
+      <button onClick={() => { setSt(''); setErr('') }} className="mt-4 min-h-11 font-semibold text-brand underline-offset-4 hover:underline">Use a different email</button>
     </div>
   )
   return (
@@ -66,6 +43,88 @@ export function SignIn({ compact = false }) {
       {err && <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">{err}</p>}
       <button disabled={st === 'sending'} className={`${primary} mt-4 w-full disabled:opacity-60`}>{st === 'sending' ? 'Sending…' : 'Email me a sign-in link'}</button>
     </form>
+  )
+}
+
+// ---------- Get the app: welcome sheet after sign-in, iPhone steps, and the slim install strip ----------
+function IosSteps() {
+  return (
+    <ol className="space-y-3 text-left">
+      <li className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><Share size={20} aria-hidden="true" /></span><span>Tap the <b>Share</b> button at the bottom of Safari</span></li>
+      <li className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><PlusSquare size={20} aria-hidden="true" /></span><span>Scroll down and tap <b>Add to Home Screen</b></span></li>
+      <li className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-50 text-brand"><CheckCircle2 size={20} aria-hidden="true" /></span><span>Tap <b>Add</b>. My Library is now on your phone</span></li>
+    </ol>
+  )
+}
+function OpenInBrowser() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="space-y-3 text-left">
+      <p className="flex items-start gap-3"><Compass className="mt-0.5 shrink-0 text-brand" size={20} aria-hidden="true" /><span>You opened this inside another app. To install, tap the <b>⋯</b> menu and choose <b>Open in browser</b> (Safari or Chrome), then come back to My Library.</span></p>
+      <button type="button" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/library`).then(() => setCopied(true)) }} className={`${ghost} w-full`}><Copy size={16} aria-hidden="true" /> {copied ? 'Link copied' : 'Copy the library link'}</button>
+    </div>
+  )
+}
+function Sheet({ children, onClose, label }) {
+  return (
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={label}>
+      <button className="absolute inset-0 bg-black/40" onClick={onClose} aria-label="Close" />
+      <div className="absolute inset-x-0 bottom-0 mx-auto max-w-md rounded-t-3xl bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl sm:bottom-6 sm:rounded-3xl">
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-black/15" aria-hidden="true" />
+        {children}
+      </div>
+    </div>
+  )
+}
+// Shown once, right after someone signs in from the email link.
+function Welcome({ onClose }) {
+  const { mode, install } = useInstall()
+  const [steps, setSteps] = useState(false)
+  const get = async () => { if (mode === 'prompt') { await install(); onClose() } else setSteps(true) }
+  return (
+    <Sheet onClose={onClose} label="Get the My Library app">
+      <div className="text-center">
+        <img src="/library-icon-192.png" alt="" width="72" height="72" className="mx-auto h-18 w-18 rounded-2xl shadow-md" />
+        <h2 className="mt-4 text-2xl font-bold">You're in!</h2>
+        {!steps ? <>
+          <p className="mt-2 opacity-80">Get the My Library app on your phone. One tap to open your books and courses next time, no email link needed.</p>
+          <div className="mt-6 grid gap-2">
+            <button onClick={get} className={`${primary} w-full`}><Smartphone size={18} aria-hidden="true" /> Get the app</button>
+            <button onClick={onClose} className={`${ghost} w-full`}>Continue reading</button>
+          </div>
+        </> : <>
+          <p className="mb-5 mt-2 opacity-80">{mode === 'open-in-browser' ? 'One quick step first.' : 'Three quick taps:'}</p>
+          {mode === 'open-in-browser' ? <OpenInBrowser /> : <IosSteps />}
+          <button onClick={onClose} className={`${primary} mt-6 w-full`}>Got it, continue reading</button>
+        </>}
+      </div>
+    </Sheet>
+  )
+}
+// Slim strip at the bottom for people who haven't installed yet. Closing it hides it for 3 days.
+function InstallStrip() {
+  const { mode, install } = useInstall()
+  const [hidden, setHidden] = useState(() => Date.now() < snooze.until())
+  const [steps, setSteps] = useState(false)
+  if (hidden || mode === 'installed' || mode === 'none') return null
+  const close = () => { snooze.set(3); setHidden(true) }
+  return (
+    <>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-brand-dark pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-8px_24px_rgba(0,0,0,.15)]" role="region" aria-label="Install the app">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
+          <img src="/library-icon-192.png" alt="" width="36" height="36" className="h-9 w-9 shrink-0 rounded-lg" />
+          <p className="min-w-0 flex-1 text-sm leading-tight"><b className="block">My Library app</b><span className="opacity-80">Open your books in one tap</span></p>
+          <button onClick={async () => { if (mode === 'prompt') { if (await install()) setHidden(true) } else setSteps(true) }} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-dark">Install</button>
+          <button onClick={close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10" aria-label="Not now"><X size={18} /></button>
+        </div>
+      </div>
+      <div className="h-20" aria-hidden="true" />
+      {steps && <Sheet onClose={() => setSteps(false)} label="Install My Library">
+        <h2 className="mb-4 text-center text-xl font-bold">Add My Library to your phone</h2>
+        {mode === 'open-in-browser' ? <OpenInBrowser /> : <IosSteps />}
+        <button onClick={() => setSteps(false)} className={`${primary} mt-6 w-full`}>Done</button>
+      </Sheet>}
+    </>
   )
 }
 
@@ -92,14 +151,15 @@ function Book({ b }) {
 export function Library() {
   const session = useSession()
   const [books, setBooks] = useState(null), [err, setErr] = useState('')
-  const { can, install } = useInstall()
-  const [linkErr, setLinkErr] = useState('')
+  const { mode, install } = useInstall()
+  const [linkErr, setLinkErr] = useState(''), [welcome, setWelcome] = useState(false)
   // Coming from our sign-in email: finish signing in, then tidy the address bar.
   useEffect(() => {
     const q = new URLSearchParams(location.search), th = q.get('token_hash')
     if (!th || !supabase) return
     supabase.auth.verifyOtp({ token_hash: th, type: 'email' }).then(({ error }) => {
       if (error) setLinkErr('That sign-in link has expired or was already used. Ask for a new one below.')
+      else if (mode !== 'installed' && mode !== 'none') setWelcome(true)
       history.replaceState(null, '', '/library')
     })
   }, [])
@@ -116,7 +176,7 @@ export function Library() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><h1 className="text-4xl font-bold md:text-5xl">My Library</h1><p className="mt-2 opacity-80">{session ? <>Signed in as <b>{session.user.email}</b></> : 'All your books in one place, on any device.'}</p></div>
         <div className="flex flex-wrap gap-2">
-          {can && <button onClick={install} className={ghost}><Smartphone size={18} aria-hidden="true" /> Add to home screen</button>}
+          {mode === 'prompt' && <button onClick={install} className={ghost}><Smartphone size={18} aria-hidden="true" /> Get the app</button>}
           {session && <button onClick={() => supabase.auth.signOut()} className={ghost}><LogOut size={18} aria-hidden="true" /> Sign out</button>}
         </div>
       </div>
@@ -135,6 +195,8 @@ export function Library() {
         {session && books?.length > 0 && <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{books.map((b) => <Book key={b.id} b={b} />)}</ul>}
       </div>
       {session && books?.length > 0 && <p className="mt-8 flex items-center gap-2 text-sm opacity-75"><CheckCircle2 size={16} aria-hidden="true" /> Your reading position is saved automatically, so you can pick up on any device.</p>}
+      {session && !welcome && <InstallStrip />}
+      {welcome && <Welcome onClose={() => setWelcome(false)} />}
     </div>
   )
 }
